@@ -1,8 +1,8 @@
 package com.evently.core.config;
 
-import java.io.FileAlreadyExistsException;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Properties;
