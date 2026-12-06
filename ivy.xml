@@ -1,0 +1,14 @@
+<ivy-module version="2.0">
+    <info organisation="com.evently" module="evently"/>
+    <dependencies>
+        <dependency org="com.formdev" name="flatlaf" rev="3.8"/>
+        <dependency org="com.formdev" name="flatlaf-extras" rev="3.8"/>
+        <dependency org="com.formdev" name="flatlaf-fonts-inter" rev="4.1"/>
+        <dependency org="org.mariadb.jdbc" name="mariadb-java-client" rev="4.0.0"/>
+        <dependency org="org.flywaydb" name="flyway-core" rev="13.13.0"/>
+        <dependency org="org.flywaydb" name="flyway-mysql" rev="13.13.0"/>
+        <dependency org="org.jfree" name="jfreechart" rev="1.5.6"/>
+        <dependency org="com.github.lgooddatepicker" name="LGoodDatePicker" rev="11.2.1"/>
+        <dependency org="at.favre.lib" name="bcrypt" rev="0.10.2"/>
+    </dependencies>
+</ivy-module>
