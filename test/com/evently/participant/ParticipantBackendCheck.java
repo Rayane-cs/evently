@@ -3,12 +3,23 @@ package com.evently.participant;
 import com.evently.core.DataChangeBus;
 import com.evently.core.config.AppConfig;
 import com.evently.core.db.Database;
+import com.evently.core.ui.ThemeManager;
 import com.evently.participant.dao.ParticipantDao;
 import com.evently.participant.model.Participant;
 import com.evently.participant.service.ParticipantOperationResult;
 import com.evently.participant.service.ParticipantService;
 
+import javax.swing.AbstractAction;
+import javax.swing.Action;
+import javax.swing.JLabel;
+import javax.swing.JTable;
+import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
+import javax.swing.RowSorter;
+import javax.swing.SortOrder;
+import java.awt.event.ActionEvent;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
@@ -18,6 +29,7 @@ import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -200,6 +212,276 @@ public final class ParticipantBackendCheck {
                 null, "Reuse", "Archived", participantA.email(), "0557654321", null, null, null)),
                 "email", "already in use");
         assertNotifications(notifications, 5);
+
+        require(service.archive(participantB.id()), "second participant archive failed");
+        assertNotifications(notifications, 6);
+        verifyManagementUi(service);
+    }
+
+    private static void verifyManagementUi(ParticipantService service) throws Exception {
+        ThemeManager themeManager = new ThemeManager();
+        SwingUtilities.invokeAndWait(themeManager::installSavedTheme);
+        ParticipantsPanel[] panelRef = new ParticipantsPanel[1];
+        SwingUtilities.invokeAndWait(() -> {
+            ParticipantsPanel panel = new ParticipantsPanel(themeManager, service);
+            panelRef[0] = panel;
+            Action addAction = new AbstractAction("Add Participant") {
+                @Override
+                public void actionPerformed(ActionEvent event) {
+                    panel.openCreateDialog();
+                }
+            };
+            Action refreshAction = new AbstractAction("Refresh") {
+                @Override
+                public void actionPerformed(ActionEvent event) {
+                    panel.refreshData();
+                }
+            };
+            panel.setNewParticipantAction(addAction);
+            panel.setRefreshAction(refreshAction);
+            panel.refreshData();
+        });
+        ParticipantsPanel panel = panelRef[0];
+        waitForPanel(panel, 0, "No participants have been added yet.");
+        require(getField(panel, "countLabel", JLabel.class).getText().equals("0 active"),
+                "empty-screen participant count was incorrect");
+
+        String suffix = UUID.randomUUID().toString().replace("-", "");
+        String email = "ui-" + suffix + "@example.com";
+        ParticipantFormDialog[] dialogRef = new ParticipantFormDialog[1];
+        SwingUtilities.invokeAndWait(() -> {
+            dialogRef[0] = new ParticipantFormDialog(
+                    null, service, themeManager, ParticipantFormDialog.Mode.CREATE, null);
+            try {
+                getField(dialogRef[0], "firstNameField", JTextField.class).setText("Zoe");
+                getField(dialogRef[0], "emailField", JTextField.class).setText(email);
+                getField(dialogRef[0], "phoneField", JTextField.class).setText("0672345678");
+                invokeSave(dialogRef[0]);
+            } catch (Exception exception) {
+                throw new RuntimeException(exception);
+            }
+        });
+        waitForFieldError(dialogRef[0], "lastNameError");
+        require(getField(dialogRef[0], "firstNameField", JTextField.class).getText().equals("Zoe"),
+                "form values were lost after validation failure");
+
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                getField(dialogRef[0], "lastNameField", JTextField.class).setText("Participant");
+                getField(dialogRef[0], "companyField", JTextField.class).setText("Example Org");
+                invokeSave(dialogRef[0]);
+            } catch (Exception exception) {
+                throw new RuntimeException(exception);
+            }
+        });
+        Participant created = waitForParticipant(service, email);
+        require(created.firstName().equals("Zoe"), "create dialog did not save its fields");
+
+        ParticipantFormDialog[] duplicateRef = new ParticipantFormDialog[1];
+        SwingUtilities.invokeAndWait(() -> {
+            duplicateRef[0] = new ParticipantFormDialog(
+                    null, service, themeManager, ParticipantFormDialog.Mode.CREATE, null);
+            try {
+                getField(duplicateRef[0], "firstNameField", JTextField.class).setText("Duplicate");
+                getField(duplicateRef[0], "lastNameField", JTextField.class).setText("Person");
+                getField(duplicateRef[0], "emailField", JTextField.class).setText(email);
+                getField(duplicateRef[0], "phoneField", JTextField.class).setText("0672345679");
+                invokeSave(duplicateRef[0]);
+            } catch (Exception exception) {
+                throw new RuntimeException(exception);
+            }
+        });
+        waitForFieldError(duplicateRef[0], "emailError");
+        require(service.searchByEmail(email).size() == 1,
+                "duplicate form inserted a participant despite its field error");
+        SwingUtilities.invokeAndWait(duplicateRef[0]::dispose);
+
+        ParticipantFormDialog[] editRef = new ParticipantFormDialog[1];
+        SwingUtilities.invokeAndWait(() -> {
+            editRef[0] = new ParticipantFormDialog(
+                    null, service, themeManager, ParticipantFormDialog.Mode.EDIT, created);
+            try {
+                require(getField(editRef[0], "firstNameField", JTextField.class)
+                                .getText().equals("Zoe"),
+                        "edit dialog did not populate participant data");
+                getField(editRef[0], "roleField", JTextField.class).setText("Speaker");
+                invokeSave(editRef[0]);
+            } catch (Exception exception) {
+                throw new RuntimeException(exception);
+            }
+        });
+        Participant updated = waitForParticipantRole(service, email, "Speaker");
+        require(updated.id().equals(created.id()), "edit dialog did not preserve the participant ID");
+
+        String cancelledEmail = "cancel-" + suffix + "@example.com";
+        SwingUtilities.invokeAndWait(() -> {
+            ParticipantFormDialog cancelled = new ParticipantFormDialog(
+                    null, service, themeManager, ParticipantFormDialog.Mode.CREATE, null);
+            try {
+                getField(cancelled, "firstNameField", JTextField.class).setText("Cancelled");
+                getField(cancelled, "emailField", JTextField.class).setText(cancelledEmail);
+            } catch (Exception exception) {
+                throw new RuntimeException(exception);
+            }
+            cancelled.dispose();
+        });
+        require(service.searchByEmail(cancelledEmail).isEmpty(),
+                "canceling the create dialog inserted a participant");
+
+        SwingUtilities.invokeAndWait(panel::refreshData);
+        waitForPanel(panel, 1, null);
+        JTextField search = getField(panel, "searchField", JTextField.class);
+        SwingUtilities.invokeAndWait(() -> search.setText("Zoe"));
+        waitForPanelQuery(panel, 1, null);
+        SwingUtilities.invokeAndWait(() -> search.setText("no-such-participant"));
+        waitForPanelQuery(panel, 0, "No participants match your search.");
+        SwingUtilities.invokeAndWait(() -> search.setText(""));
+        waitForPanelQuery(panel, 1, null);
+
+        invokePanelMethod(panel, "activate");
+        invokePanelMethod(panel, "activate");
+        ParticipantOperationResult secondResult = service.create(participant(
+                null, "Aaron", "Sorted", "sorted-" + suffix + "@example.com",
+                "0772345678", null, null, null));
+        require(secondResult.successful(), "could not add participant for table sorting check");
+        waitForPanel(panel, 2, null);
+
+        JTable table = getField(panel, "table", JTable.class);
+        SwingUtilities.invokeAndWait(() -> {
+            table.getRowSorter().setSortKeys(List.of(
+                    new RowSorter.SortKey(0, SortOrder.ASCENDING)));
+            table.setRowSelectionInterval(0, 0);
+        });
+        Optional<?> selected = (Optional<?>) invokePanelMethod(panel, "selectedParticipant");
+        require(selected.isPresent()
+                        && ((Participant) selected.get()).id().equals(secondResult.participant().id()),
+                "sorted selection did not convert the view row to its model row");
+
+        invokePanelMethod(panel, "deactivate");
+        ParticipantOperationResult thirdResult = service.create(participant(
+                null, "Mina", "Bus", "bus-" + suffix + "@example.com",
+                "0782345678", null, null, null));
+        require(thirdResult.successful(), "could not create participant for bus refresh check");
+        Thread.sleep(400);
+        require(tableRowCount(panel) == 2,
+                "hidden participant panel refreshed after unregistering from DataChangeBus");
+        invokePanelMethod(panel, "activate");
+        waitForPanel(panel, 3, null);
+        invokePanelMethod(panel, "deactivate");
+        SwingUtilities.invokeAndWait(panel::removeNotify);
+    }
+
+    private static Participant waitForParticipant(ParticipantService service, String email)
+            throws Exception {
+        long deadline = System.currentTimeMillis() + 30000;
+        while (System.currentTimeMillis() < deadline) {
+            Optional<Participant> found = service.searchByEmail(email).stream().findFirst();
+            if (found.isPresent()) {
+                return found.get();
+            }
+            Thread.sleep(100);
+        }
+        throw new AssertionError("Participant was not saved: " + email);
+    }
+
+    private static Participant waitForParticipantRole(
+            ParticipantService service, String email, String expectedRole) throws Exception {
+        long deadline = System.currentTimeMillis() + 10000;
+        while (System.currentTimeMillis() < deadline) {
+            Optional<Participant> found = service.searchByEmail(email).stream()
+                    .filter(participant -> expectedRole.equals(participant.role()))
+                    .findFirst();
+            if (found.isPresent()) {
+                return found.get();
+            }
+            Thread.sleep(100);
+        }
+        throw new AssertionError("Participant update was not saved: " + email);
+    }
+
+    private static void waitForPanel(ParticipantsPanel panel, int expectedRows, String state)
+            throws Exception {
+        long deadline = System.currentTimeMillis() + 30000;
+        int observedRows = -1;
+        String observedState = "";
+        while (System.currentTimeMillis() < deadline) {
+            flushDataChangeBus();
+            Object[] observed = new Object[2];
+            SwingUtilities.invokeAndWait(() -> {
+                observed[0] = ((ParticipantTableModel) getFieldUnchecked(panel, "tableModel"))
+                        .getRowCount();
+                observed[1] = ((JLabel) getFieldUnchecked(panel, "stateLabel")).getText();
+            });
+            observedRows = (int) observed[0];
+            observedState = (String) observed[1];
+            if (observedRows == expectedRows && (state == null || observedState.equals(state))) {
+                return;
+            }
+            Thread.sleep(100);
+        }
+        throw new AssertionError("Participant panel did not reach expected state: expected "
+                + expectedRows + " rows/" + state + ", got " + observedRows + " rows/" + observedState);
+    }
+
+    private static void waitForPanelQuery(ParticipantsPanel panel, int expectedRows, String expectedState)
+            throws Exception {
+        Thread.sleep(350);
+        waitForPanel(panel, expectedRows, expectedState);
+    }
+
+    private static void waitForFieldError(ParticipantFormDialog dialog, String fieldName)
+            throws Exception {
+        long deadline = System.currentTimeMillis() + 10000;
+        while (System.currentTimeMillis() < deadline) {
+            if (getField(dialog, fieldName, JLabel.class).isVisible()) {
+                return;
+            }
+            Thread.sleep(100);
+        }
+        throw new AssertionError("Participant form did not show " + fieldName);
+    }
+
+    private static int tableRowCount(ParticipantsPanel panel) throws Exception {
+        int[] rows = new int[1];
+        SwingUtilities.invokeAndWait(() ->
+                rows[0] = ((ParticipantTableModel) getFieldUnchecked(panel, "tableModel"))
+                        .getRowCount());
+        return rows[0];
+    }
+
+    private static Object invokePanelMethod(ParticipantsPanel panel, String methodName)
+            throws Exception {
+        Object[] result = new Object[1];
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                Method method = ParticipantsPanel.class.getDeclaredMethod(methodName);
+                method.setAccessible(true);
+                result[0] = method.invoke(panel);
+            } catch (Exception exception) {
+                throw new RuntimeException(exception);
+            }
+        });
+        return result[0];
+    }
+
+    private static void invokeSave(ParticipantFormDialog dialog) throws Exception {
+        Method save = ParticipantFormDialog.class.getDeclaredMethod("save");
+        save.setAccessible(true);
+        save.invoke(dialog);
+    }
+
+    private static <T> T getField(Object owner, String name, Class<T> type) throws Exception {
+        return type.cast(getFieldUnchecked(owner, name));
+    }
+
+    private static Object getFieldUnchecked(Object owner, String name) {
+        try {
+            Field field = owner.getClass().getDeclaredField(name);
+            field.setAccessible(true);
+            return field.get(owner);
+        } catch (Exception exception) {
+            throw new RuntimeException(exception);
+        }
     }
 
     private static Participant participant(

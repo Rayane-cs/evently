@@ -18,7 +18,6 @@ import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
-import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -283,6 +282,11 @@ public final class EventsPanel extends JPanel implements Refreshable {
         int modelRow = table.convertRowIndexToModel(viewRow);
         Event event = tableModel.getEvent(modelRow);
         openEditDialog(event);
+    }
+
+    public void focusSearch() {
+        searchField.requestFocusInWindow();
+        searchField.selectAll();
     }
 
     private void openCreateDialog() {
@@ -604,22 +608,6 @@ public final class EventsPanel extends JPanel implements Refreshable {
         Window window = SwingUtilities.getWindowAncestor(this);
         if (window == null) {
             return;
-        }
-        JComponent rootPane = window instanceof javax.swing.RootPaneContainer root
-                ? root.getRootPane()
-                : null;
-        if (rootPane != null) {
-            rootPane.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(
-                    KeyStroke.getKeyStroke(KeyEvent.VK_F, KeyEvent.CTRL_DOWN_MASK),
-                    "eventsSearch");
-            rootPane.getActionMap().put("eventsSearch", new AbstractAction() {
-                @Override
-                public void actionPerformed(ActionEvent event) {
-                        if (isShowing()) {
-                        searchField.requestFocusInWindow();
-                    }
-                }
-            });
         }
         window.addWindowListener(new java.awt.event.WindowAdapter() {
             @Override

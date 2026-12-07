@@ -372,4 +372,44 @@ types through `DataChangeBus`; invalid and unsuccessful operations do not.
 | Registration preservation | Passed; the registration row remained after participant archive. |
 | `ant run` / database startup | Startup reached the main window process, connected to MariaDB, and validated both Flyway migrations (schema v2 up to date). The GUI process was stopped after verification, so Ant returned `-1`; UI appearance was not visually inspected. |
 
-No participant UI, registration management, or migration was added.
+## Step 10 — Participants Screen & Management
+
+### Participants screen
+
+Replaced the participant placeholder with a sortable active-participant table,
+combined search across first/last name, e-mail, phone, and company, a live count,
+and loading, empty, no-results, and error states. Search requests are debounced
+and run in `SwingWorker`; stale loads are canceled/ignored. The panel subscribes
+to participant changes only while active and unregisters when hidden or removed.
+
+Add, edit, archive, and refresh actions use the existing participant service.
+Archiving asks for confirmation, explains that registrations are preserved, and
+uses the existing soft-archive operation. Table actions convert sorted view rows
+to model rows before resolving the selected participant.
+
+### Participant form and shortcuts
+
+`ParticipantFormDialog` supports create and edit for first name, last name,
+e-mail, phone, optional role, company, and notes. It preserves values after
+validation errors, displays field-specific errors, disables duplicate saves,
+and saves on a background worker. Create/update success uses the existing toast
+system. Ctrl+S saves, Escape cancels, Ctrl+Shift+N opens a new participant, and
+Ctrl+F focuses the active screen's search. F5 continues to use the shared
+current-screen refresh action.
+
+The shared Ctrl+F action is routed to either the Events or Participants search;
+the Events panel no longer installs a competing root-pane shortcut.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| `ant resolve` | Passed; Ivy resolved all declared dependencies. |
+| `ant clean compile` | Passed; 47 production Java sources compiled. |
+| `ant test-participants` | Passed against a uniquely named disposable database. Covers empty/search states, form required-field and duplicate errors, create/edit/cancel, sorted row selection, and DataChangeBus activation/unregistration, in addition to Step 9 DAO/service checks. |
+| `ant test-backend test-event-form` | Passed; existing Events backend and form regression checks both completed successfully. |
+| `ant run` | Main process started, connected to MariaDB, and Flyway validated both migrations (schema version 2, no migration needed). The process was stopped after startup verification; Ant returned `-1` because the GUI process was stopped manually. Visual rendering and manual interaction were not verified. |
+
+No schema migration or registration-management UI was added. Visual light/dark
+theme checks, keyboard interaction in a visible dialog, archive confirmation
+interaction, and full UI-driven search coverage remain unverified.

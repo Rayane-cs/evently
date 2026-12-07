@@ -1,6 +1,8 @@
 package com.evently.app;
 
 import com.evently.core.ui.ThemeManager;
+import com.evently.event.EventsPanel;
+import com.evently.participant.ParticipantsPanel;
 
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
@@ -16,19 +18,26 @@ public final class AppActions {
     private final JFrame frame;
     private final ThemeManager themeManager;
     private final NavigationManager navigation;
+    private final EventsPanel eventsPanel;
+    private final ParticipantsPanel participantsPanel;
 
     public final Action dashboardAction;
     public final Action eventsAction;
     public final Action participantsAction;
+    public final Action newParticipantAction;
     public final Action calendarAction;
     public final Action themeAction;
     public final Action refreshAction;
+    public final Action findAction;
     public final Action exitAction;
 
-    public AppActions(JFrame frame, ThemeManager themeManager, NavigationManager navigation) {
+    public AppActions(JFrame frame, ThemeManager themeManager, NavigationManager navigation,
+                      EventsPanel eventsPanel, ParticipantsPanel participantsPanel) {
         this.frame = frame;
         this.themeManager = themeManager;
         this.navigation = navigation;
+        this.eventsPanel = eventsPanel;
+        this.participantsPanel = participantsPanel;
 
         dashboardAction = navigationAction("Dashboard", NavigationManager.Page.DASHBOARD);
         dashboardAction.putValue(Action.ACCELERATOR_KEY, KeyStroke.getKeyStroke(KeyEvent.VK_1, KeyEvent.CTRL_DOWN_MASK));
@@ -39,6 +48,17 @@ public final class AppActions {
 
         participantsAction = navigationAction("Participants", NavigationManager.Page.PARTICIPANTS);
         participantsAction.putValue(Action.ACCELERATOR_KEY, KeyStroke.getKeyStroke(KeyEvent.VK_3, KeyEvent.CTRL_DOWN_MASK));
+
+        newParticipantAction = new AbstractAction("Add Participant") {
+            @Override
+            public void actionPerformed(ActionEvent event) {
+                navigation.navigate(NavigationManager.Page.PARTICIPANTS);
+                participantsPanel.openCreateDialog();
+            }
+        };
+        newParticipantAction.putValue(Action.ACCELERATOR_KEY,
+                KeyStroke.getKeyStroke(KeyEvent.VK_N,
+                        KeyEvent.CTRL_DOWN_MASK | KeyEvent.SHIFT_DOWN_MASK));
 
         calendarAction = navigationAction("Calendar", NavigationManager.Page.CALENDAR);
         calendarAction.putValue(Action.ACCELERATOR_KEY, KeyStroke.getKeyStroke(KeyEvent.VK_4, KeyEvent.CTRL_DOWN_MASK));
@@ -59,6 +79,20 @@ public final class AppActions {
             }
         };
         refreshAction.putValue(Action.ACCELERATOR_KEY, KeyStroke.getKeyStroke(KeyEvent.VK_F5, 0));
+
+        findAction = new AbstractAction("Find") {
+            @Override
+            public void actionPerformed(ActionEvent event) {
+                switch (navigation.getActivePage()) {
+                    case EVENTS -> eventsPanel.focusSearch();
+                    case PARTICIPANTS -> participantsPanel.focusSearch();
+                    default -> {
+                    }
+                }
+            }
+        };
+        findAction.putValue(Action.ACCELERATOR_KEY, KeyStroke.getKeyStroke(KeyEvent.VK_F,
+                KeyEvent.CTRL_DOWN_MASK));
 
         exitAction = new AbstractAction("Exit") {
             @Override
@@ -83,6 +117,10 @@ public final class AppActions {
         registerKey(KeyStroke.getKeyStroke(KeyEvent.VK_2, KeyEvent.CTRL_DOWN_MASK), "events", eventsAction);
         registerKey(KeyStroke.getKeyStroke(KeyEvent.VK_3, KeyEvent.CTRL_DOWN_MASK), "participants", participantsAction);
         registerKey(KeyStroke.getKeyStroke(KeyEvent.VK_4, KeyEvent.CTRL_DOWN_MASK), "calendar", calendarAction);
+        registerKey(KeyStroke.getKeyStroke(KeyEvent.VK_N,
+                KeyEvent.CTRL_DOWN_MASK | KeyEvent.SHIFT_DOWN_MASK),
+                "newParticipant", newParticipantAction);
+        registerKey(KeyStroke.getKeyStroke(KeyEvent.VK_F, KeyEvent.CTRL_DOWN_MASK), "find", findAction);
         registerKey(KeyStroke.getKeyStroke(KeyEvent.VK_F5, 0), "refresh", refreshAction);
         registerKey(KeyStroke.getKeyStroke(KeyEvent.VK_Q, KeyEvent.CTRL_DOWN_MASK), "exit", exitAction);
         registerKey(KeyStroke.getKeyStroke(KeyEvent.VK_T,

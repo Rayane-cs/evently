@@ -41,11 +41,15 @@ public final class MainFrame extends JFrame {
 
         navigationManager = new NavigationManager(cardLayout, content);
         navigationManager.register(NavigationManager.Page.DASHBOARD, new DashboardPanel(themeManager));
-        navigationManager.register(NavigationManager.Page.EVENTS, new EventsPanel(themeManager));
-        navigationManager.register(NavigationManager.Page.PARTICIPANTS, new ParticipantsPanel(themeManager));
+        EventsPanel eventsPanel = new EventsPanel(themeManager);
+        ParticipantsPanel participantsPanel = new ParticipantsPanel(themeManager);
+        navigationManager.register(NavigationManager.Page.EVENTS, eventsPanel);
+        navigationManager.register(NavigationManager.Page.PARTICIPANTS, participantsPanel);
         navigationManager.register(NavigationManager.Page.CALENDAR, new CalendarPanel(themeManager));
 
-        appActions = new AppActions(this, themeManager, navigationManager);
+        appActions = new AppActions(this, themeManager, navigationManager, eventsPanel, participantsPanel);
+        participantsPanel.setNewParticipantAction(appActions.newParticipantAction);
+        participantsPanel.setRefreshAction(appActions.refreshAction);
         sidebar = new Sidebar(appActions, themeManager);
         navigationManager.setSidebar(sidebar);
 
@@ -85,6 +89,8 @@ public final class MainFrame extends JFrame {
 
         JMenu fileMenu = new JMenu("File");
         fileMenu.setMnemonic('F');
+        fileMenu.add(new JMenuItem(appActions.newParticipantAction));
+        fileMenu.addSeparator();
         fileMenu.add(new JMenuItem(appActions.exitAction));
 
         JMenu viewMenu = new JMenu("View");
