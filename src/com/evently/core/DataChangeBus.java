@@ -9,6 +9,9 @@ public final class DataChangeBus {
         EVENT_CREATED,
         EVENT_UPDATED,
         EVENT_ARCHIVED,
+        PARTICIPANT_CREATED,
+        PARTICIPANT_UPDATED,
+        PARTICIPANT_ARCHIVED,
         CATEGORY_CHANGED
     }
 

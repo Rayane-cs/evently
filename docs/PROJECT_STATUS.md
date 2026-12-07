@@ -330,3 +330,46 @@ operations continue to refresh the panel through `DataChangeBus`.
 | Toast parent fallback | Passed; a toast with a hidden dialog parent now falls back to screen-center positioning. |
 
 No migration was added. The disposable form test left zero active test events.
+
+## Step 9 — Participants Backend
+
+### Participant model and DAO
+
+`Participant` follows the participant table fields: ID, first and last names,
+e-mail, phone, optional role/company/notes, archived state, and creation/update
+timestamps. Its `toString()` exposes only the database ID.
+
+`ParticipantDao` implements insert, update, archive, lookup, combined search,
+field-specific search, active listing/counting, and duplicate checks. SQL values
+use prepared statements. Archive is a soft update, so registration rows remain
+untouched. No schema migration was needed; the existing V1 table already has the
+required columns and unique e-mail/phone constraints.
+
+### Participant service
+
+`ParticipantService` validates names against the specified character set and
+80-character column size, requires a valid unique e-mail (150 characters) and
+Algerian mobile number, normalizes spaces/dashes in phone numbers, and enforces
+the role/company and `TEXT` column limits. Optional blank fields are stored as
+NULL. Create/update return field-keyed `ParticipantOperationResult` errors;
+database failures are logged and wrapped in `ParticipantDataException`, not
+shown as raw SQL errors. Database uniqueness violations are rechecked and
+reported as field-specific duplicate errors.
+
+Successful create, update, and archive operations publish participant change
+types through `DataChangeBus`; invalid and unsuccessful operations do not.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| `ant resolve` | Passed. |
+| `ant clean compile` | Passed; 45 Java source files compiled. |
+| `ant test-participants` | Passed twice against a uniquely named temporary database. The test applied existing migrations and removed only its own database afterward. |
+| Participant validation, duplicate handling, and length limits | Passed for required names, character rules, e-mail/phone formats, duplicates on create/update, unchanged contact fields, and column limits. |
+| DAO operations | Passed for insert, generated ID, lookup, update, combined/field search, active listing/count, and archive exclusion. |
+| DataChangeBus | Passed for successful create/update/archive; invalid, duplicate, and repeated archive operations emitted no notifications. |
+| Registration preservation | Passed; the registration row remained after participant archive. |
+| `ant run` / database startup | Startup reached the main window process, connected to MariaDB, and validated both Flyway migrations (schema v2 up to date). The GUI process was stopped after verification, so Ant returned `-1`; UI appearance was not visually inspected. |
+
+No participant UI, registration management, or migration was added.

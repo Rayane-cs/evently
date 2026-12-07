@@ -64,6 +64,17 @@ public final class AppConfig {
         return password;
     }
 
+    /** Returns a copy of this configuration using a different database name. */
+    public AppConfig withDatabase(String database) {
+        Properties properties = new Properties();
+        properties.setProperty("host", host);
+        properties.setProperty("port", Integer.toString(port));
+        properties.setProperty("database", database);
+        properties.setProperty("user", user);
+        properties.setProperty("password", password);
+        return new AppConfig(properties);
+    }
+
     public String getServerUrl() {
         return "jdbc:mariadb://" + host + ":" + port + "/?sslMode=disable";
     }
