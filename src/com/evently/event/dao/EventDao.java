@@ -50,17 +50,45 @@ public final class EventDao {
         if (event.id() == null) {
             return false;
         }
+        try (Connection connection = database.getConnection()) {
+            return update(connection, event);
+        }
+    }
+
+    public boolean update(Connection connection, Event event) throws SQLException {
+        if (event.id() == null) {
+            return false;
+        }
         String sql = """
                 UPDATE events
                 SET name = ?, description = ?, category_id = ?, start_datetime = ?, end_datetime = ?,
                     location = ?, max_participants = ?, cancelled = ?
                 WHERE id = ? AND archived = 0
                 """;
-        try (Connection connection = database.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
             bindCore(statement, event);
             statement.setInt(9, event.id());
             return statement.executeUpdate() == 1;
+        }
+    }
+
+    public Optional<Event> findByIdForUpdate(Connection connection, int eventId) throws SQLException {
+        String sql = baseSelect() + " WHERE e.id = ? FOR UPDATE";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, eventId);
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next() ? Optional.of(map(result)) : Optional.empty();
+            }
+        }
+    }
+
+    public Optional<Event> findById(Connection connection, int eventId) throws SQLException {
+        String sql = baseSelect() + " WHERE e.id = ? AND e.archived = 0";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, eventId);
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next() ? Optional.of(map(result)) : Optional.empty();
+            }
         }
     }
 

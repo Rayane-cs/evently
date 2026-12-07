@@ -12,7 +12,8 @@ public final class DataChangeBus {
         PARTICIPANT_CREATED,
         PARTICIPANT_UPDATED,
         PARTICIPANT_ARCHIVED,
-        CATEGORY_CHANGED
+        CATEGORY_CHANGED,
+        REGISTRATION_CHANGED
     }
 
     @FunctionalInterface

@@ -87,6 +87,16 @@ public final class ParticipantDao {
         }
     }
 
+    public Optional<Participant> findByIdForUpdate(Connection connection, long id) throws SQLException {
+        String sql = SELECT_PARTICIPANTS + " WHERE id = ? AND archived = 0 FOR UPDATE";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, id);
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next() ? Optional.of(map(result)) : Optional.empty();
+            }
+        }
+    }
+
     public List<Participant> search(String query) throws SQLException {
         String sql = SELECT_PARTICIPANTS + """
                  WHERE archived = 0

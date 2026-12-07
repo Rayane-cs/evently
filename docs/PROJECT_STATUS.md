@@ -413,3 +413,46 @@ the Events panel no longer installs a competing root-pane shortcut.
 No schema migration or registration-management UI was added. Visual light/dark
 theme checks, keyboard interaction in a visible dialog, archive confirmation
 interaction, and full UI-driven search coverage remain unverified.
+
+## Step 11 — Event Registration Backend
+
+### Registration model and persistence
+
+Added `Registration` and `RegistrationStatus` using the four schema-defined
+statuses: REGISTERED, WAITLISTED, ATTENDED, and ABSENT. `RegistrationDao`
+supports insert, lookup, event/participant listing, status listing/counting,
+occupied-seat counts, status updates, and removal. Removing a registration
+deletes that link as specified; event and participant records remain intact.
+
+### Transaction and capacity rules
+
+`RegistrationService` locks the event row with `SELECT ... FOR UPDATE` before
+locking a participant or registration. Registration, cancellation with FIFO
+promotion, attendance changes, and event updates are transactional. REGISTERED,
+ATTENDED, and ABSENT occupy seats; WAITLISTED does not. Capacity increases
+promote as many eligible active participants as fit, ordered by
+`registered_at` then registration ID. Archived participants are skipped.
+Capacity cannot be reduced below occupied seats, attendance cannot be recorded
+for waitlisted registrations, and canceled/archived events cannot accept
+registrations.
+
+Added Flyway V3 with a waitlist lookup index and insert/update triggers as a
+database-level capacity safety net. Existing migrations were not edited.
+Successful registration operations publish one `REGISTRATION_CHANGED` event
+after commit; failed operations publish none. Event capacity changes use the
+same transaction and preserve the existing `EVENT_UPDATED` notification.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| `ant resolve` | Passed; Ivy resolved the declared dependencies. |
+| `ant clean compile` | Passed; 54 production Java sources compiled. |
+| `ant test-registrations` | Passed on MariaDB 10.11.16 using a uniquely named disposable database. Flyway applied V1–V3; the check covered registration/full-event behavior, duplicate rejection, FIFO promotion, archive-aware promotion, attendance, capacity increases/decreases, trigger enforcement, rollback without notification, and concurrent registrations. The test database was dropped afterward. |
+| `ant test-participants` | Passed on a separate disposable database with V1–V3 applied; the database was dropped afterward. |
+| `ant run`, `ant test-backend`, `ant test-event-form` | Not run: these commands use the configured Evently database, and startup would apply V3 to that database. No migration or test data was applied to the configured database. Event creation/update behavior is exercised on the disposable database by `ant test-registrations`. |
+| GitHub issue / pull request | Not created. Available GitHub write access returned HTTP 401 when issue creation was attempted; no issue number is available to link or close. |
+
+The registration backend is implemented and verified against an isolated
+database. The application GUI and its existing DB-backed event test targets
+remain unverified in this step to avoid changing the configured database.
