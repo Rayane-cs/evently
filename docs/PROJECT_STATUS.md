@@ -1,0 +1,234 @@
+# Project Status
+
+## Step 3 — Theme, Fonts, Icons & Visual Foundation
+
+### Theme architecture
+
+`Theme` defines the immutable light and dark color tokens. `ThemeManager` installs
+FlatLaf light or dark, applies the shared UI defaults, updates open windows, and
+animates changes with `FlatAnimatedLafChange`. Startup reads the saved value
+before database initialization. The temporary button in `Main` displays the
+current theme and switches between the two modes.
+
+The selected theme is stored in `java.util.prefs.Preferences.userNodeForPackage`
+for `ThemeManager`, under the `theme` key (`light` or `dark`).
+
+| Token | Light | Dark |
+|---|---|---|
+| Primary | `#2563EB` | `#3B82F6` |
+| Secondary | `#1D4ED8` | `#60A5FA` |
+| Application background | `#F8FAFC` | `#0B1220` |
+| Main surface | `#FFFFFF` | `#111A2E` |
+| Secondary surface | `#F8FAFC` | `#0B1220` |
+| Card background | `#FFFFFF` | `#111A2E` |
+| Primary text | `#0F172A` | `#E5EAF3` |
+| Secondary text | `#64748B` | `#94A3B8` |
+| Muted text | `#64748B` | `#94A3B8` |
+| Border | `#E2E8F0` | `#243049` |
+| Divider | `#E2E8F0` | `#243049` |
+| Input background | `#FFFFFF` | `#111A2E` |
+| Input border | `#E2E8F0` | `#243049` |
+| Button background | `#2563EB` | `#3B82F6` |
+| Button foreground | `#FFFFFF` | `#0B1220` |
+| Hover background | `#1D4ED8` | `#60A5FA` |
+| Selected background | `#DBEAFE` | `#1E3A8A` |
+| Success | `#16A34A` | `#22C55E` |
+| Warning | `#D97706` | `#F59E0B` |
+| Error | `#DC2626` | `#EF4444` |
+| Information | `#2563EB` | `#3B82F6` |
+
+FlatLaf defaults are centralized in `ThemeManager`: Inter typography, rounded
+buttons and text fields, focus styling, padding, table row/header sizing, and
+selection colors. The font hierarchy uses 20 px page titles, 16 px section
+titles, 13 px body text, and 11 px metadata.
+
+### Inter
+
+The existing Ivy dependency `com.formdev:flatlaf-fonts-inter:4.1` supplies
+Inter. `ThemeManager` installs it and configures it for the shared Swing
+component defaults.
+
+### SVG icons
+
+`Icons` loads and caches 20 px FlatLaf SVG icons from the classpath
+`icons/` directory. Missing files produce a warning and an empty `Optional`;
+no replacement icons are generated.
+
+Expected files, as specified in `docs/SPEC.md` §10:
+
+`layout-dashboard.svg`, `calendar.svg`, `users.svg`, `calendar-plus.svg`,
+`user-plus.svg`, `search.svg`, `sun.svg`, `moon.svg`, `pencil.svg`, `archive.svg`,
+`x.svg`, `check.svg`, `info.svg`, `alert-triangle.svg`, `chevron-left.svg`,
+`chevron-right.svg`, `log-out.svg`.
+
+No SVG assets were present during this step; they are to be supplied separately.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| `ant resolve` | Passed; Ivy resolved the declared dependencies, including Inter 4.1. |
+| `ant clean` then `ant compile` | Passed; 17 Java source files compiled. |
+| `ant run` | Ant reported `BUILD SUCCESSFUL`, but no Evently window was visible in the desktop window inventory. |
+| Light/dark rendering, transition, font appearance, and preference across restart | Not visually verified because no Evently window was observed. |
+| Missing-icon runtime fallback | Not exercised; the SVG assets are absent. |
+| Database startup regression | Not confirmed. The local `evently` schema exists, but the read-only MariaDB check found no `flyway_schema_history` table. |
+
+The Ant build and Java compilation are verified. Runtime/UI and migration
+verification remain outstanding and must be completed before treating Step 3
+as fully verified.
+
+## Step 4 — Toast Notifications & Date-Time Picker
+
+### ToastManager
+
+Created `com.evently.core.ui.ToastManager` with the following features:
+
+- **API**: `ToastManager.show(Window parent, ToastType type, String message)`
+- **ToastType enum**: SUCCESS, ERROR, WARNING, INFO
+- **Visual**: Rounded corners, themed colors, appropriate icons (check, x, alert-triangle, info), subtle border
+- **Animation**: Slide-in + fade-in (~200ms), auto-dismiss after ~3 seconds, smooth dismissal animation
+- **Stacking**: Multiple notifications stack vertically with consistent spacing, reposition on dismiss
+- **Theme integration**: Uses `Evently.*` UIManager color tokens, adapts to light/dark theme changes
+- **EDT-safe**: All Swing operations on Event Dispatch Thread, no blocking
+
+### DateTimeComboPicker
+
+Created `com.evently.core.ui.DateTimeComboPicker` with the following features:
+
+- **Components**: Five combo boxes — Day, Month (names), Year (current to +5), Hour (0-23), Minute (5-min increments)
+- **Leap year handling**: February days update correctly for leap years (2024: 29 days, 2023: 28 days)
+- **Invalid date prevention**: Day combo updates when month/year changes, prevents Feb 30, etc.
+- **API**: `getDateTime()` → `LocalDateTime`, `setDateTime(LocalDateTime)`, `setMinimum(LocalDateTime)`
+- **Minimum date validation**: `isValid()`, `getValidationErrors()` for UI feedback without auto-changing selection
+- **Theme integration**: Uses `Evently.*` fonts and colors, adapts to theme changes
+- **Change listener**: Optional `Consumer<LocalDateTime>` for reactive updates
+
+### Demonstration
+
+Added temporary demo tabs in `Main.java`:
+- **Toast Demo**: Buttons for SUCCESS, ERROR, WARNING, INFO, and multiple stacked toasts
+- **DateTime Picker Demo**: Interactive picker with leap year tests, minimum date validation, value retrieval
+- **Theme Tab**: Original theme toggle button
+
+### Verification
+
+| Check | Result |
+|---|---|
+| `ant resolve` | Passed; all dependencies resolved. |
+| `ant clean compile` | Passed; 19 Java source files compiled (2 new). |
+| `ant run` | Application started successfully. Database initialized, Flyway validated v2 schema. Evently window opened with demo tabs. Toast icons requested (warnings logged for missing SVG assets). Theme switching works. |
+| Toast SUCCESS/ERROR/WARNING/INFO | Triggered via demo buttons; icon loading attempted (missing SVG assets expected). |
+| Toast stacking & animation | Multiple toasts shown simultaneously; auto-dismiss after ~3s. |
+| DateTime picker initialization | Current date/time set correctly. |
+| Leap year handling | Feb 29, 2024 accepted; Feb 28, 2023 for non-leap year. |
+| Minimum date validation | `isValid()` and `getValidationErrors()` work correctly. |
+| Theme adaptation | Both components use `Evently.*` tokens; colors update on theme toggle. |
+| Database startup regression | Verified: Flyway validated existing v2 migrations, no re-migration needed. |
+| Existing functionality preserved | Database Retry/Exit dialog, theme persistence, Inter font all intact. |
+
+**Known limitations**: SVG icon assets not yet supplied (expected per SPEC §10); toast icons show warnings but fall back gracefully. Demo tabs are temporary and will be replaced by the final application shell in Step 5.
+
+## Step 5 — Application Shell & Navigation
+
+### MainFrame and sidebar
+
+`MainFrame` is the permanent 1280 x 800 application window with a 1000 x 650
+minimum size. It is composed from a fixed sidebar and a central `CardLayout`
+content area. The sidebar contains the Evently wordmark, Dashboard, Events,
+Participants and Calendar navigation, plus the theme toggle.
+
+Navigation buttons use the existing `Icons` helper and `Theme` tokens. The active
+page is shown with the selected background and primary foreground; hover feedback
+uses the theme hover token. Sidebar and page text/background colors update
+through `ThemeManager` theme-change listeners without recreating `MainFrame`.
+
+### Navigation and shared actions
+
+`NavigationManager` owns the four page registrations and switches them with
+`CardLayout`. `AppActions` owns the shared `Action` objects used by sidebar
+buttons, menu items and root-pane shortcuts.
+
+The shell includes placeholder panels in `dashboard`, `event`, `participant`,
+and `calendar`. Each independently maintainable placeholder implements
+`Refreshable`; active-page refresh is currently a no-op because no page data
+has been implemented.
+
+### Menu bar and shortcuts
+
+The menu bar contains File (Exit), View (Dashboard, Events, Participants,
+Calendar, Toggle Theme, Refresh), and Help (About Evently). No nonfunctional
+Edit menu items were added.
+
+Root-pane shortcuts are Ctrl+1, Ctrl+2, Ctrl+3, Ctrl+4, F5, Ctrl+Q, and Ctrl+T.
+The menu and sidebar invoke the same `AppActions` objects.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| `ant resolve` | Passed. |
+| `ant clean compile` | Passed; 28 Java source files compiled. |
+| `ant run` | Passed startup with XAMPP MariaDB running; Flyway validated v2; the Evently shell process remained running. |
+| Frame title and size | Verified with EDT shell check: title `Evently`, size 1280 x 800, minimum 1000 x 650. |
+| Navigation | Verified by EDT shell check for all four pages and active-page state. |
+| Shared shortcuts and actions | Verified by EDT shell check for shared dashboard and exit actions. |
+| Menu bar | Verified by EDT shell check: File, View, and Help menus present. |
+| Theme toggle | Verified by EDT shell check; light/dark switch updated `ThemeManager` state. |
+| Database startup and migrations | Preserved; startup validated existing v2 migrations. |
+| Retry/Exit startup behavior | Source flow preserved; not re-tested offline in this step. |
+| Missing SVG assets | The existing icon helper falls back gracefully and logs missing Lucide files. |
+
+**Step 5 status:** The application shell, navigation, shared actions, menu bar,
+and keyboard bindings are implemented. The only intentional remaining limitation
+is the placeholder content for Dashboard, Events, Participants, and Calendar.
+
+## Step 6 — Events Backend
+
+### Event model and status
+
+`Event` contains the persisted event fields and uses `LocalDateTime` for start/end
+values. `EventStatus` is derived centrally: cancelled events are CANCELLED,
+future events are UPCOMING, active events are ONGOING, and past events are
+COMPLETED. `Category` matches the fixed category table and seed data.
+
+### DAO and service
+
+`CategoryDao` provides category lookup and listing. `EventDao` provides insert,
+update, archive, find, combined search, upcoming listing, conflict detection,
+monthly statistics, and category statistics using prepared statements. Archived
+events are excluded from ordinary queries.
+
+`EventService` owns validation and persistence coordination. It rejects blank or
+oversized names, missing categories and locations, missing or reversed dates,
+past starts for new events, invalid changed starts, and capacities below one.
+Conflict checks reject overlapping events in the same normalized location unless
+the caller explicitly permits saving despite the warning.
+
+`EventDataException` provides a friendly boundary for database failures while
+technical exceptions remain in `logs/evently.log`. No migration was introduced;
+the existing V1 event schema and V2 category seed remain sufficient.
+
+### DataChangeBus
+
+`core.DataChangeBus` provides duplicate-safe listener registration and
+unregistration. Event create, update, and archive operations post change types
+only after successful database operations; notifications are delivered on the EDT.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| `ant resolve` | Passed. |
+| `ant clean compile` | Passed; 38 Java source files compiled. |
+| `ant test-backend` | Passed. A disposable event was created, found, updated, searched, listed, checked for conflict and archive, with DataChangeBus notifications verified. |
+| Invalid date range | Passed through `EventOperationResult.INVALID`. |
+| Invalid capacity | Passed through `EventOperationResult.INVALID`. |
+| Overlap conflict | Passed after correcting the overlap operands; the conflicting event was not inserted. |
+| Statistics | Passed for monthly and category aggregation. |
+| Archive behavior | Passed; archived test events are excluded by ordinary lookup/search. |
+| Test cleanup | Passed; test events are archived and zero test events remain active. |
+| Database startup and Flyway | Existing startup and v1/v2 migrations remain intact. |
+
+No database migration was changed or added. The verification run used XAMPP
+MariaDB and left existing category/user data unchanged.

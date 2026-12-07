@@ -1,0 +1,115 @@
+package com.evently.app;
+
+import com.evently.calendar.CalendarPanel;
+import com.evently.core.ui.ThemeManager;
+import com.evently.dashboard.DashboardPanel;
+import com.evently.event.EventsPanel;
+import com.evently.participant.ParticipantsPanel;
+
+import javax.swing.BorderFactory;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JMenu;
+import javax.swing.JMenuBar;
+import javax.swing.JMenuItem;
+import javax.swing.JPanel;
+import javax.swing.UIManager;
+import java.awt.BorderLayout;
+import java.awt.CardLayout;
+import java.awt.Dimension;
+
+/** Permanent Evently application window and shell composition. */
+public final class MainFrame extends JFrame {
+    private final ThemeManager themeManager;
+    private final NavigationManager navigationManager;
+    private final AppActions appActions;
+    private final Sidebar sidebar;
+
+    public MainFrame(ThemeManager themeManager) {
+        super("Evently");
+        this.themeManager = themeManager;
+
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setMinimumSize(new Dimension(1000, 650));
+        setSize(1280, 800);
+        setLocationRelativeTo(null);
+
+        CardLayout cardLayout = new CardLayout();
+        JPanel content = new JPanel(cardLayout);
+        content.setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));
+        content.setBackground(UIManager.getColor("Evently.background"));
+
+        navigationManager = new NavigationManager(cardLayout, content);
+        navigationManager.register(NavigationManager.Page.DASHBOARD, new DashboardPanel(themeManager));
+        navigationManager.register(NavigationManager.Page.EVENTS, new EventsPanel(themeManager));
+        navigationManager.register(NavigationManager.Page.PARTICIPANTS, new ParticipantsPanel(themeManager));
+        navigationManager.register(NavigationManager.Page.CALENDAR, new CalendarPanel(themeManager));
+
+        appActions = new AppActions(this, themeManager, navigationManager);
+        sidebar = new Sidebar(appActions, themeManager);
+        navigationManager.setSidebar(sidebar);
+
+        setJMenuBar(createMenuBar());
+        appActions.registerShortcuts();
+
+        JPanel statusBar = new JPanel(new BorderLayout());
+        statusBar.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, UIManager.getColor("Evently.border")),
+                BorderFactory.createEmptyBorder(6, 12, 6, 12)));
+        statusBar.setBackground(UIManager.getColor("Evently.surface"));
+        JLabel status = new JLabel("Database connected");
+        status.setFont(UIManager.getFont("Evently.metadataFont"));
+        status.setForeground(UIManager.getColor("Evently.success"));
+        statusBar.add(status, BorderLayout.WEST);
+
+        themeManager.addThemeChangeListener(theme -> {
+            content.setBackground(theme.background());
+            statusBar.setBackground(theme.surface());
+            statusBar.setBorder(javax.swing.BorderFactory.createCompoundBorder(
+                    javax.swing.BorderFactory.createMatteBorder(1, 0, 0, 0, theme.border()),
+                    javax.swing.BorderFactory.createEmptyBorder(6, 12, 6, 12)));
+            status.setForeground(theme.success());
+        });
+
+        JPanel root = new JPanel(new BorderLayout());
+        root.add(sidebar, BorderLayout.WEST);
+        root.add(content, BorderLayout.CENTER);
+        root.add(statusBar, BorderLayout.SOUTH);
+        setContentPane(root);
+
+        navigationManager.navigate(NavigationManager.Page.DASHBOARD);
+    }
+
+    private JMenuBar createMenuBar() {
+        JMenuBar menuBar = new JMenuBar();
+
+        JMenu fileMenu = new JMenu("File");
+        fileMenu.setMnemonic('F');
+        fileMenu.add(new JMenuItem(appActions.exitAction));
+
+        JMenu viewMenu = new JMenu("View");
+        viewMenu.setMnemonic('V');
+        viewMenu.add(new JMenuItem(appActions.dashboardAction));
+        viewMenu.add(new JMenuItem(appActions.eventsAction));
+        viewMenu.add(new JMenuItem(appActions.participantsAction));
+        viewMenu.add(new JMenuItem(appActions.calendarAction));
+        viewMenu.addSeparator();
+        viewMenu.add(new JMenuItem(appActions.themeAction));
+        viewMenu.add(new JMenuItem(appActions.refreshAction));
+
+        JMenu helpMenu = new JMenu("Help");
+        helpMenu.setMnemonic('H');
+        JMenuItem aboutItem = new JMenuItem("About Evently");
+        aboutItem.addActionListener(event -> javax.swing.JOptionPane.showMessageDialog(
+                this,
+                "Evently\nA desktop event planning application.\nVersion 1.0",
+                "About Evently",
+                javax.swing.JOptionPane.INFORMATION_MESSAGE));
+        helpMenu.add(aboutItem);
+
+        menuBar.add(fileMenu);
+        menuBar.add(viewMenu);
+        menuBar.add(helpMenu);
+        return menuBar;
+    }
+}
