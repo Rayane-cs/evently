@@ -23,7 +23,10 @@
         <javac srcdir="${src.dir}" destdir="${bin.dir}" release="21"
                encoding="UTF-8" includeantruntime="false">
             <classpath>
-                <fileset dir="${lib.dir}" includes="*.jar"/>
+                <fileset dir="${lib.dir}" includes="*.jar">
+                    <exclude name="*-sources.jar"/>
+                    <exclude name="*-javadoc.jar"/>
+                </fileset>
             </classpath>
         </javac>
         <copy todir="${bin.dir}">
@@ -35,7 +38,10 @@
         <java classname="com.evently.app.Main" fork="true" failonerror="true">
             <classpath>
                 <pathelement location="${bin.dir}"/>
-                <fileset dir="${lib.dir}" includes="*.jar"/>
+                <fileset dir="${lib.dir}" includes="*.jar">
+                    <exclude name="*-sources.jar"/>
+                    <exclude name="*-javadoc.jar"/>
+                </fileset>
             </classpath>
         </java>
     </target>

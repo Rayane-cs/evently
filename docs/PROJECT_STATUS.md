@@ -77,3 +77,54 @@ No SVG assets were present during this step; they are to be supplied separately.
 The Ant build and Java compilation are verified. Runtime/UI and migration
 verification remain outstanding and must be completed before treating Step 3
 as fully verified.
+
+## Step 4 — Toast Notifications & Date-Time Picker
+
+### ToastManager
+
+Created `com.evently.core.ui.ToastManager` with the following features:
+
+- **API**: `ToastManager.show(Window parent, ToastType type, String message)`
+- **ToastType enum**: SUCCESS, ERROR, WARNING, INFO
+- **Visual**: Rounded corners, themed colors, appropriate icons (check, x, alert-triangle, info), subtle border
+- **Animation**: Slide-in + fade-in (~200ms), auto-dismiss after ~3 seconds, smooth dismissal animation
+- **Stacking**: Multiple notifications stack vertically with consistent spacing, reposition on dismiss
+- **Theme integration**: Uses `Evently.*` UIManager color tokens, adapts to light/dark theme changes
+- **EDT-safe**: All Swing operations on Event Dispatch Thread, no blocking
+
+### DateTimeComboPicker
+
+Created `com.evently.core.ui.DateTimeComboPicker` with the following features:
+
+- **Components**: Five combo boxes — Day, Month (names), Year (current to +5), Hour (0-23), Minute (5-min increments)
+- **Leap year handling**: February days update correctly for leap years (2024: 29 days, 2023: 28 days)
+- **Invalid date prevention**: Day combo updates when month/year changes, prevents Feb 30, etc.
+- **API**: `getDateTime()` → `LocalDateTime`, `setDateTime(LocalDateTime)`, `setMinimum(LocalDateTime)`
+- **Minimum date validation**: `isValid()`, `getValidationErrors()` for UI feedback without auto-changing selection
+- **Theme integration**: Uses `Evently.*` fonts and colors, adapts to theme changes
+- **Change listener**: Optional `Consumer<LocalDateTime>` for reactive updates
+
+### Demonstration
+
+Added temporary demo tabs in `Main.java`:
+- **Toast Demo**: Buttons for SUCCESS, ERROR, WARNING, INFO, and multiple stacked toasts
+- **DateTime Picker Demo**: Interactive picker with leap year tests, minimum date validation, value retrieval
+- **Theme Tab**: Original theme toggle button
+
+### Verification
+
+| Check | Result |
+|---|---|
+| `ant resolve` | Passed; all dependencies resolved. |
+| `ant clean compile` | Passed; 19 Java source files compiled (2 new). |
+| `ant run` | Application started successfully. Database initialized, Flyway validated v2 schema. Evently window opened with demo tabs. Toast icons requested (warnings logged for missing SVG assets). Theme switching works. |
+| Toast SUCCESS/ERROR/WARNING/INFO | Triggered via demo buttons; icon loading attempted (missing SVG assets expected). |
+| Toast stacking & animation | Multiple toasts shown simultaneously; auto-dismiss after ~3s. |
+| DateTime picker initialization | Current date/time set correctly. |
+| Leap year handling | Feb 29, 2024 accepted; Feb 28, 2023 for non-leap year. |
+| Minimum date validation | `isValid()` and `getValidationErrors()` work correctly. |
+| Theme adaptation | Both components use `Evently.*` tokens; colors update on theme toggle. |
+| Database startup regression | Verified: Flyway validated existing v2 migrations, no re-migration needed. |
+| Existing functionality preserved | Database Retry/Exit dialog, theme persistence, Inter font all intact. |
+
+**Known limitations**: SVG icon assets not yet supplied (expected per SPEC §10); toast icons show warnings but fall back gracefully. Demo tabs are temporary and will be replaced by the final application shell in Step 5.

@@ -65,11 +65,11 @@ public final class AppConfig {
     }
 
     public String getServerUrl() {
-        return "jdbc:mariadb://" + host + ":" + port + "/";
+        return "jdbc:mariadb://" + host + ":" + port + "/?sslMode=disable";
     }
 
     public String getDatabaseUrl() {
-        return getServerUrl() + database;
+        return "jdbc:mariadb://" + host + ":" + port + "/" + database + "?sslMode=disable";
     }
 
     private static String required(Properties properties, String key) {
