@@ -451,7 +451,7 @@ same transaction and preserve the existing `EVENT_UPDATED` notification.
 | `ant test-registrations` | Passed on MariaDB 10.11.16 using a uniquely named disposable database. Flyway applied V1–V3; the check covered registration/full-event behavior, duplicate rejection, FIFO promotion, archive-aware promotion, attendance, capacity increases/decreases, trigger enforcement, rollback without notification, and concurrent registrations. The test database was dropped afterward. |
 | `ant test-participants` | Passed on a separate disposable database with V1–V3 applied; the database was dropped afterward. |
 | `ant run`, `ant test-backend`, `ant test-event-form` | Not run: these commands use the configured Evently database, and startup would apply V3 to that database. No migration or test data was applied to the configured database. Event creation/update behavior is exercised on the disposable database by `ant test-registrations`. |
-| GitHub issue / pull request | Not created. Available GitHub write access returned HTTP 401 when issue creation was attempted; no issue number is available to link or close. |
+| GitHub issue / pull request | PR #22 is open against `main` (created by the user). No separate Event registration backend issue was created; the available issue-creation route returned HTTP 401. The PR currently has no description, linked issue, or reported checks. |
 
 The registration backend is implemented and verified against an isolated
 database. The application GUI and its existing DB-backed event test targets
