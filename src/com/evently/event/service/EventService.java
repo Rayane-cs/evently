@@ -7,6 +7,11 @@ import com.evently.event.dao.EventDao;
 import com.evently.event.model.Category;
 import com.evently.event.model.Event;
 import com.evently.event.model.EventStatus;
+import com.evently.participant.dao.ParticipantDao;
+import com.evently.registration.dao.RegistrationDao;
+import com.evently.registration.service.CapacityUpdateResult;
+import com.evently.registration.service.RegistrationDataException;
+import com.evently.registration.service.RegistrationService;
 
 import java.sql.SQLException;
 import java.time.LocalDateTime;
@@ -25,17 +30,21 @@ public final class EventService {
     private final Database database;
     private final EventDao eventDao;
     private final CategoryDao categoryDao;
+    private final RegistrationService registrationService;
 
     public EventService(Database database) {
         this.database = database;
         this.eventDao = new EventDao(database);
         this.categoryDao = new CategoryDao(database);
+        this.registrationService = new RegistrationService(database);
     }
 
     public EventService(Database database, EventDao eventDao, CategoryDao categoryDao) {
         this.database = database;
         this.eventDao = eventDao;
         this.categoryDao = categoryDao;
+        this.registrationService = new RegistrationService(
+                database, eventDao, new ParticipantDao(database), new RegistrationDao(database));
     }
 
     public EventOperationResult create(Event event, boolean saveDespiteConflict) {
@@ -92,17 +101,13 @@ public final class EventService {
         }
 
         try {
-            if (!eventDao.update(event)) {
-                return EventOperationResult.invalid("Event not found.");
-            }
-            Optional<Event> saved = eventDao.findById(event.id());
-            if (saved.isEmpty()) {
-                throw new SQLException("Event was updated but could not be read back.");
+            CapacityUpdateResult updateResult = registrationService.updateEvent(event);
+            if (!updateResult.successful()) {
+                return EventOperationResult.invalid(updateResult.message());
             }
             DataChangeBus.post(DataChangeBus.ChangeType.EVENT_UPDATED);
-            return EventOperationResult.success(saved.get());
-        } catch (SQLException exception) {
-            LOGGER.log(Level.SEVERE, "Unable to update event.", exception);
+            return EventOperationResult.success(updateResult.event());
+        } catch (RegistrationDataException exception) {
             throw new EventDataException("Could not update the event.", exception);
         }
     }
