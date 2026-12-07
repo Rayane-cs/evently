@@ -13,6 +13,9 @@ import com.evently.event.model.Event;
 import com.evently.event.model.EventStatus;
 import com.evently.event.service.EventDataException;
 import com.evently.event.service.EventService;
+import com.evently.participant.service.ParticipantService;
+import com.evently.registration.service.RegistrationService;
+import com.formdev.flatlaf.util.Animator;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
@@ -22,6 +25,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
+import javax.swing.JSplitPane;
 import javax.swing.JTextField;
 import javax.swing.JPopupMenu;
 import javax.swing.JMenuItem;
@@ -43,6 +47,7 @@ import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.KeyboardFocusManager;
 import java.awt.Window;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
@@ -55,14 +60,19 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /** Events table/card browsing screen. */
 public final class EventsPanel extends JPanel implements Refreshable {
+    private static final Logger LOGGER = Logger.getLogger(EventsPanel.class.getName());
     private static final DateTimeFormatter DATE_TIME_FORMAT =
             DateTimeFormatter.ofPattern("MMM d, yyyy  HH:mm");
 
     private final ThemeManager themeManager;
     private final EventService eventService;
+    private final ParticipantService participantService;
+    private final RegistrationService registrationService;
     private final EventTableModel tableModel = new EventTableModel();
     private final JTable table = new JTable(tableModel);
     private final JTextField searchField = new JTextField();
@@ -73,10 +83,15 @@ public final class EventsPanel extends JPanel implements Refreshable {
     private final JPanel cardsPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 12));
     private final CardLayout displayLayout = new CardLayout();
     private final JPanel displayPanel = new JPanel(displayLayout);
+    private final EventDetailsPanel detailsPanel;
+    private final JSplitPane detailsSplit;
     private final JLabel stateLabel = new JLabel();
     private final JPanel statePanel = new JPanel(new GridBagLayout());
     private final Timer searchTimer;
     private final AtomicInteger loadSequence = new AtomicInteger();
+    private Animator detailsAnimator;
+    private Integer selectedEventId;
+    private boolean archiveInProgress;
     private String activeView = "table";
     private boolean categoriesLoaded;
     private final DataChangeBus.ChangeListener dataListener =
@@ -84,7 +99,7 @@ public final class EventsPanel extends JPanel implements Refreshable {
                 if (type == DataChangeBus.ChangeType.EVENT_CREATED
                         || type == DataChangeBus.ChangeType.EVENT_UPDATED
                         || type == DataChangeBus.ChangeType.EVENT_ARCHIVED) {
-                    refreshData();
+                    refreshEvents();
                 }
             };
     private final Consumer<Theme> themeListener = this::applyTheme;
@@ -94,12 +109,22 @@ public final class EventsPanel extends JPanel implements Refreshable {
         this.themeManager = themeManager;
 
         EventService resolvedService;
+        ParticipantService resolvedParticipantService;
+        RegistrationService resolvedRegistrationService;
         try {
-            resolvedService = new EventService(new Database(AppConfig.load()));
+            Database database = new Database(AppConfig.load());
+            resolvedService = new EventService(database);
+            resolvedParticipantService = new ParticipantService(database);
+            resolvedRegistrationService = new RegistrationService(database);
         } catch (Exception exception) {
+            LOGGER.log(Level.SEVERE, "Could not initialize Events screen services.", exception);
             resolvedService = null;
+            resolvedParticipantService = null;
+            resolvedRegistrationService = null;
         }
         eventService = resolvedService;
+        participantService = resolvedParticipantService;
+        registrationService = resolvedRegistrationService;
 
         JPanel header = createHeader();
         JPanel toolbar = createToolbar();
@@ -110,6 +135,19 @@ public final class EventsPanel extends JPanel implements Refreshable {
         displayPanel.add(cardsScroll, "cards");
         displayPanel.add(statePanel, "state");
         displayLayout.show(displayPanel, "state");
+        displayPanel.setMinimumSize(new Dimension(0, 0));
+
+        detailsPanel = new EventDetailsPanel(
+                themeManager, eventService, participantService, registrationService,
+                this::closeDetails);
+        detailsPanel.setActions(this::openEditDialog, this::archiveEvent);
+        detailsPanel.setVisible(false);
+        detailsSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, displayPanel, detailsPanel);
+        detailsSplit.setBorder(null);
+        detailsSplit.setResizeWeight(1.0);
+        detailsSplit.setContinuousLayout(true);
+        detailsSplit.setOneTouchExpandable(false);
+        detailsSplit.setDividerSize(0);
 
         JPanel top = new JPanel(new BorderLayout());
         top.setOpaque(false);
@@ -118,7 +156,7 @@ public final class EventsPanel extends JPanel implements Refreshable {
 
         setBackground(themeManager.getCurrentTheme().background());
         add(top, BorderLayout.NORTH);
-        add(displayPanel, BorderLayout.CENTER);
+        add(detailsSplit, BorderLayout.CENTER);
 
         searchTimer = new Timer(250, event -> refreshData());
         searchTimer.setRepeats(false);
@@ -276,12 +314,77 @@ public final class EventsPanel extends JPanel implements Refreshable {
             ToastManager.show(
                     SwingUtilities.getWindowAncestor(this),
                     ToastType.WARNING,
-                    "Select an event to edit.");
+                    "Select an event to view details.");
             return;
         }
         int modelRow = table.convertRowIndexToModel(viewRow);
         Event event = tableModel.getEvent(modelRow);
-        openEditDialog(event);
+        showEventDetails(event);
+    }
+
+    private void showEventDetails(Event event) {
+        selectedEventId = event.id();
+        detailsPanel.showEvent(event.id());
+        if (!detailsPanel.isVisible()) {
+            animateDetails(true);
+        }
+    }
+
+    private void closeDetails() {
+        selectedEventId = null;
+        detailsPanel.clearEvent();
+        if (detailsPanel.isVisible()) {
+            animateDetails(false);
+        }
+    }
+
+    private void animateDetails(boolean opening) {
+        boolean interrupted = detailsAnimator != null && detailsAnimator.isRunning();
+        if (interrupted) {
+            detailsAnimator.cancel();
+        }
+        if (opening && detailsPanel.isVisible() && !interrupted) {
+            return;
+        }
+        int width = detailsSplit.getWidth();
+        if (width <= 0) {
+            detailsPanel.setVisible(opening);
+            detailsSplit.setDividerSize(opening ? 6 : 0);
+            detailsSplit.setDividerLocation(opening ? 0.65 : 1.0);
+            return;
+        }
+
+        int dividerSize = 6;
+        int startWidth = detailsPanel.isVisible() ? detailsPanel.getWidth() : 0;
+        int endWidth = opening
+                ? Math.min(420, Math.max(380, (width - dividerSize) / 3))
+                : 0;
+        if (opening) {
+            detailsPanel.setVisible(true);
+            detailsSplit.setDividerSize(dividerSize);
+            detailsSplit.setDividerLocation(width - dividerSize);
+        }
+
+        detailsAnimator = new Animator(210, new Animator.TimingTarget() {
+            @Override
+            public void timingEvent(float fraction) {
+                float eased = 1 - (float) Math.pow(1 - fraction, 3);
+                int currentWidth = Math.round(startWidth + (endWidth - startWidth) * eased);
+                int divider = detailsSplit.getDividerSize();
+                detailsSplit.setDividerLocation(Math.max(
+                        0, detailsSplit.getWidth() - divider - currentWidth));
+            }
+
+            @Override
+            public void end() {
+                if (!opening) {
+                    detailsPanel.setVisible(false);
+                    detailsSplit.setDividerSize(0);
+                    detailsSplit.setDividerLocation(detailsSplit.getWidth());
+                }
+            }
+        });
+        detailsAnimator.start();
     }
 
     public void focusSearch() {
@@ -323,6 +426,57 @@ public final class EventsPanel extends JPanel implements Refreshable {
         dialog.setVisible(true);
     }
 
+    public boolean isEventActionFocused() {
+        Component focus = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+        return isWithin(focus, table) || isWithin(focus, detailsPanel);
+    }
+
+    public void editSelectedEvent() {
+        Event selected = getSelectedEventForAction();
+        if (selected == null) {
+            ToastManager.show(SwingUtilities.getWindowAncestor(this),
+                    ToastType.WARNING, "Select an event to edit.");
+            return;
+        }
+        openEditDialog(selected);
+    }
+
+    public void archiveSelectedEvent() {
+        Event selected = getSelectedEventForAction();
+        if (selected == null) {
+            ToastManager.show(SwingUtilities.getWindowAncestor(this),
+                    ToastType.WARNING, "Select an event to archive.");
+            return;
+        }
+        archiveEvent(selected);
+    }
+
+    private Event getSelectedEventForAction() {
+        Component focus = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+        if (isWithin(focus, detailsPanel)) {
+            return detailsPanel.getCurrentEvent();
+        }
+        if (isWithin(focus, table)) {
+            int viewRow = table.getSelectedRow();
+            return viewRow < 0
+                    ? null
+                    : tableModel.getEvent(table.convertRowIndexToModel(viewRow));
+        }
+        if (selectedEventId != null) {
+            return detailsPanel.getCurrentEvent();
+        }
+        int viewRow = table.getSelectedRow();
+        if (viewRow >= 0) {
+            return tableModel.getEvent(table.convertRowIndexToModel(viewRow));
+        }
+        return null;
+    }
+
+    private static boolean isWithin(Component component, Component ancestor) {
+        return component != null && (component == ancestor
+                || SwingUtilities.isDescendingFrom(component, ancestor));
+    }
+
     private void showContextMenu(MouseEvent event) {
         if (!event.isPopupTrigger()) {
             return;
@@ -336,16 +490,27 @@ public final class EventsPanel extends JPanel implements Refreshable {
         Event selected = tableModel.getEvent(modelRow);
 
         JPopupMenu menu = new JPopupMenu();
+        JMenuItem details = new JMenuItem("View details");
+        details.addActionListener(action -> showEventDetails(selected));
         JMenuItem edit = new JMenuItem("Edit");
         edit.addActionListener(action -> openEditDialog(selected));
         JMenuItem archive = new JMenuItem("Archive");
         archive.addActionListener(action -> archiveEvent(selected));
+        menu.add(details);
         menu.add(edit);
         menu.add(archive);
         menu.show(event.getComponent(), event.getX(), event.getY());
     }
 
     private void archiveEvent(Event event) {
+        if (archiveInProgress) {
+            return;
+        }
+        if (eventService == null) {
+            ToastManager.show(SwingUtilities.getWindowAncestor(this),
+                    ToastType.ERROR, "The event service is unavailable.");
+            return;
+        }
         int choice = JOptionPane.showConfirmDialog(
                 SwingUtilities.getWindowAncestor(this),
                 "Archive \"" + event.name() + "\"?\nThe event record will be hidden.",
@@ -355,17 +520,40 @@ public final class EventsPanel extends JPanel implements Refreshable {
         if (choice != JOptionPane.YES_OPTION) {
             return;
         }
-        if (eventService.archive(event.id())) {
-            ToastManager.show(
-                    SwingUtilities.getWindowAncestor(this),
-                    ToastType.SUCCESS,
-                    "Event archived.");
-        } else {
-            ToastManager.show(
-                    SwingUtilities.getWindowAncestor(this),
-                    ToastType.WARNING,
-                    "The event is no longer available.");
-        }
+        archiveInProgress = true;
+        new SwingWorker<Boolean, Void>() {
+            @Override
+            protected Boolean doInBackground() {
+                return eventService.archive(event.id());
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    if (get()) {
+                        ToastManager.show(SwingUtilities.getWindowAncestor(EventsPanel.this),
+                                ToastType.SUCCESS, "Event archived.");
+                    } else {
+                        ToastManager.show(SwingUtilities.getWindowAncestor(EventsPanel.this),
+                                ToastType.WARNING, "The event is no longer available.");
+                    }
+                } catch (InterruptedException exception) {
+                    Thread.currentThread().interrupt();
+                    LOGGER.log(Level.SEVERE, "Interrupted while archiving event.", exception);
+                    ToastManager.show(SwingUtilities.getWindowAncestor(EventsPanel.this),
+                            ToastType.ERROR, "Could not archive the event.");
+                } catch (java.util.concurrent.ExecutionException exception) {
+                    Throwable cause = exception.getCause() == null ? exception : exception.getCause();
+                    LOGGER.log(Level.SEVERE, "Unable to archive event.", cause);
+                    ToastManager.show(SwingUtilities.getWindowAncestor(EventsPanel.this),
+                            ToastType.ERROR, cause instanceof EventDataException
+                                    ? cause.getMessage()
+                                    : "Could not archive the event.");
+                } finally {
+                    archiveInProgress = false;
+                }
+            }
+        }.execute();
     }
 
     private void resetFilters() {
@@ -377,6 +565,13 @@ public final class EventsPanel extends JPanel implements Refreshable {
 
     @Override
     public void refreshData() {
+        if (selectedEventId != null) {
+            detailsPanel.refreshData();
+        }
+        refreshEvents();
+    }
+
+    private void refreshEvents() {
         if (eventService == null) {
             showState("Could not initialize the event service.", true);
             return;
@@ -452,6 +647,7 @@ public final class EventsPanel extends JPanel implements Refreshable {
 
     private void showEvents(List<Event> events) {
         tableModel.setEvents(events);
+        restoreSelectedEvent();
         cardsPanel.removeAll();
         if (events.isEmpty()) {
             String search = searchField.getText().trim();
@@ -470,6 +666,22 @@ public final class EventsPanel extends JPanel implements Refreshable {
         cardsPanel.revalidate();
         cardsPanel.repaint();
         displayLayout.show(displayPanel, activeView);
+    }
+
+    private void restoreSelectedEvent() {
+        table.clearSelection();
+        if (selectedEventId == null) {
+            return;
+        }
+        for (int modelRow = 0; modelRow < tableModel.getRowCount(); modelRow++) {
+            if (selectedEventId.equals(tableModel.getEvent(modelRow).id())) {
+                int viewRow = table.convertRowIndexToView(modelRow);
+                if (viewRow >= 0) {
+                    table.setRowSelectionInterval(viewRow, viewRow);
+                }
+                return;
+            }
+        }
     }
 
     private JPanel createEventCard(Event event) {
@@ -501,6 +713,13 @@ public final class EventsPanel extends JPanel implements Refreshable {
         card.add(status, BorderLayout.SOUTH);
 
         card.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent mouseEvent) {
+                if (mouseEvent.getClickCount() == 2) {
+                    showEventDetails(event);
+                }
+            }
+
             @Override
             public void mouseEntered(MouseEvent event) {
                 card.setBorder(BorderFactory.createCompoundBorder(
@@ -619,6 +838,10 @@ public final class EventsPanel extends JPanel implements Refreshable {
 
     private void dispose() {
         searchTimer.stop();
+        if (detailsAnimator != null) {
+            detailsAnimator.cancel();
+        }
+        detailsPanel.dispose();
         DataChangeBus.unregister(dataListener);
         themeManager.removeThemeChangeListener(themeListener);
     }

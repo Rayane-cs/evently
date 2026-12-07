@@ -136,6 +136,15 @@ public final class ParticipantService {
         }
     }
 
+    public Optional<Participant> findByIdIncludingArchived(long id) {
+        try {
+            return participantDao.findByIdIncludingArchived(id);
+        } catch (SQLException exception) {
+            LOGGER.log(Level.SEVERE, "Unable to find participant including archived records.", exception);
+            throw new ParticipantDataException("Could not load the participant.", exception);
+        }
+    }
+
     public List<Participant> search(String query) {
         try {
             return participantDao.search(query);

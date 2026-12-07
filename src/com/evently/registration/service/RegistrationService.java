@@ -42,6 +42,11 @@ public final class RegistrationService {
     }
 
     public RegistrationOperationResult register(int eventId, int participantId) {
+        return register(eventId, participantId, true);
+    }
+
+    public RegistrationOperationResult register(
+            int eventId, int participantId, boolean allowWaitlist) {
         if (eventId <= 0) {
             return RegistrationOperationResult.invalid("A valid event ID is required.");
         }
@@ -70,10 +75,14 @@ public final class RegistrationService {
                             "This participant is already registered for the event.");
                 }
 
-                RegistrationStatus status = registrationDao.countOccupied(connection, eventId)
-                        < event.maxParticipants()
-                        ? RegistrationStatus.REGISTERED
-                        : RegistrationStatus.WAITLISTED;
+                boolean full = registrationDao.countOccupied(connection, eventId)
+                        >= event.maxParticipants();
+                if (full && !allowWaitlist) {
+                    return RegistrationOperationResult.waitlistConfirmationRequired();
+                }
+                RegistrationStatus status = full
+                        ? RegistrationStatus.WAITLISTED
+                        : RegistrationStatus.REGISTERED;
                 return RegistrationOperationResult.success(
                         registrationDao.insert(connection, eventId, participantId, status));
             });

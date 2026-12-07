@@ -11,6 +11,7 @@ import javax.swing.AbstractAction;
 import javax.swing.Action;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
+import javax.swing.JMenuItem;
 import javax.swing.KeyStroke;
 
 /** Reusable application actions shared by the menu, sidebar, and shortcuts. */
@@ -25,6 +26,8 @@ public final class AppActions {
     public final Action eventsAction;
     public final Action participantsAction;
     public final Action newParticipantAction;
+    public final Action editEventAction;
+    public final Action archiveEventAction;
     public final Action calendarAction;
     public final Action themeAction;
     public final Action refreshAction;
@@ -59,6 +62,32 @@ public final class AppActions {
         newParticipantAction.putValue(Action.ACCELERATOR_KEY,
                 KeyStroke.getKeyStroke(KeyEvent.VK_N,
                         KeyEvent.CTRL_DOWN_MASK | KeyEvent.SHIFT_DOWN_MASK));
+
+        editEventAction = new AbstractAction("Edit Event") {
+            @Override
+            public void actionPerformed(ActionEvent event) {
+                if (navigation.getActivePage() == NavigationManager.Page.EVENTS
+                        && (event.getSource() instanceof JMenuItem
+                        || eventsPanel.isEventActionFocused())) {
+                    eventsPanel.editSelectedEvent();
+                }
+            }
+        };
+        editEventAction.putValue(Action.ACCELERATOR_KEY,
+                KeyStroke.getKeyStroke(KeyEvent.VK_E, KeyEvent.CTRL_DOWN_MASK));
+
+        archiveEventAction = new AbstractAction("Delete Event") {
+            @Override
+            public void actionPerformed(ActionEvent event) {
+                if (navigation.getActivePage() == NavigationManager.Page.EVENTS
+                        && (event.getSource() instanceof JMenuItem
+                        || eventsPanel.isEventActionFocused())) {
+                    eventsPanel.archiveSelectedEvent();
+                }
+            }
+        };
+        archiveEventAction.putValue(Action.ACCELERATOR_KEY,
+                KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, 0));
 
         calendarAction = navigationAction("Calendar", NavigationManager.Page.CALENDAR);
         calendarAction.putValue(Action.ACCELERATOR_KEY, KeyStroke.getKeyStroke(KeyEvent.VK_4, KeyEvent.CTRL_DOWN_MASK));
@@ -121,6 +150,10 @@ public final class AppActions {
                 KeyEvent.CTRL_DOWN_MASK | KeyEvent.SHIFT_DOWN_MASK),
                 "newParticipant", newParticipantAction);
         registerKey(KeyStroke.getKeyStroke(KeyEvent.VK_F, KeyEvent.CTRL_DOWN_MASK), "find", findAction);
+        registerKey(KeyStroke.getKeyStroke(KeyEvent.VK_E, KeyEvent.CTRL_DOWN_MASK),
+                "editEvent", editEventAction);
+        registerKey(KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, 0),
+                "archiveEvent", archiveEventAction);
         registerKey(KeyStroke.getKeyStroke(KeyEvent.VK_F5, 0), "refresh", refreshAction);
         registerKey(KeyStroke.getKeyStroke(KeyEvent.VK_Q, KeyEvent.CTRL_DOWN_MASK), "exit", exitAction);
         registerKey(KeyStroke.getKeyStroke(KeyEvent.VK_T,

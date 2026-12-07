@@ -104,6 +104,15 @@ public final class RegistrationBackendCheck {
         Participant third = createParticipant(participants);
 
         Registration firstRegistration = register(registrations, event, first);
+        int beforeWaitlistPrompt = notificationCount(notifications);
+        RegistrationOperationResult waitlistPrompt =
+                registrations.register(event.id(), second.id(), false);
+        require(waitlistPrompt.requiresWaitlistConfirmation(),
+                "full event did not request waitlist confirmation");
+        require(registrations.listByEvent(event.id()).size() == 1,
+                "registration was inserted before waitlist confirmation");
+        require(notificationCount(notifications) == beforeWaitlistPrompt,
+                "waitlist confirmation prompt published a change notification");
         Registration secondRegistration = register(registrations, event, second);
         Registration thirdRegistration = register(registrations, event, third);
         require(firstRegistration.status() == RegistrationStatus.REGISTERED, "first participant did not get a seat");
@@ -174,6 +183,9 @@ public final class RegistrationBackendCheck {
         Registration archivedRegistration = register(registrations, event, archivedWaitlisted);
         Registration activeRegistration = register(registrations, event, activeWaitlisted);
         require(participants.archive(archivedWaitlisted.id()), "waitlisted participant archive failed");
+        require(participants.findByIdIncludingArchived(archivedWaitlisted.id())
+                        .map(Participant::archived).orElse(false),
+                "archived participant details were not available for historical registrations");
 
         successful(registrations.cancel(firstRegistration.id()), "cancel full event registration");
         require(registrations.findById(activeRegistration.id()).orElseThrow().status()

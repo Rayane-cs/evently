@@ -451,8 +451,48 @@ same transaction and preserve the existing `EVENT_UPDATED` notification.
 | `ant test-registrations` | Passed on MariaDB 10.11.16 using a uniquely named disposable database. Flyway applied V1–V3; the check covered registration/full-event behavior, duplicate rejection, FIFO promotion, archive-aware promotion, attendance, capacity increases/decreases, trigger enforcement, rollback without notification, and concurrent registrations. The test database was dropped afterward. |
 | `ant test-participants` | Passed on a separate disposable database with V1–V3 applied; the database was dropped afterward. |
 | `ant run`, `ant test-backend`, `ant test-event-form` | Not run: these commands use the configured Evently database, and startup would apply V3 to that database. No migration or test data was applied to the configured database. Event creation/update behavior is exercised on the disposable database by `ant test-registrations`. |
-| GitHub issue / pull request | PR #22 is open against `main` (created by the user). No separate Event registration backend issue was created; the available issue-creation route returned HTTP 401. The PR currently has no description, linked issue, or reported checks. |
+| GitHub issue / pull request | PR #22 was merged into `main`. No separate Event registration backend issue was created; the available issue-creation route returned HTTP 401. |
 
 The registration backend is implemented and verified against an isolated
 database. The application GUI and its existing DB-backed event test targets
 remain unverified in this step to avoid changing the configured database.
+
+## Step 12 — Event Details Panel
+
+### Event details and registration actions
+
+Added a right-docked, resizable details panel to the Events screen with a
+210 ms slide transition. It displays event information, status, category,
+date/time, location, description, occupied/remaining capacity, and separate
+registered and waitlisted participant tables. Archived participants remain
+identifiable in historical registrations.
+
+Adding a participant reuses the existing participant and registration
+services. Full events ask for waitlist consent before inserting anything.
+Registration context actions support marking attendance/absence and removing
+the registration; removals retain the existing service's FIFO promotion
+behavior. Registration and participant changes refresh the panel through
+`DataChangeBus`. Event archive work now runs outside the EDT.
+
+Double-click/Enter and the context menu open event details. The shared Edit
+menu actions and Ctrl+E/Delete shortcuts operate on the selected event;
+Delete is ignored while focus is in text input. Escape closes the details
+panel. The details panel responds to the existing light/dark theme tokens.
+No database migration was needed.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| `ant resolve` | Passed; Ivy resolved the declared dependencies. |
+| `ant clean compile` | Passed; 55 production Java sources compiled. |
+| `ant test-event-details` | Passed against a uniquely named disposable database. Verified selected event details, capacity, archived waitlist participant display, Escape binding, and refresh after registration changes; test database dropped afterward. |
+| `ant test-registrations` | Passed against a disposable database, including waitlist-consent-without-mutation and archived participant lookup checks; test database dropped afterward. |
+| `ant test-participants` | Passed against a disposable database; test database dropped afterward. |
+| `ant run` | Not run because it uses the configured Evently database and startup may apply V3 there. The configured database was not changed. |
+| Visual checks | Light/dark appearance and animation were not visually inspected in a running desktop window. |
+| GitHub issue / pull request | No Step 12 issue or PR was created; the available GitHub write route returned HTTP 401. |
+
+The details panel and service flows are implemented and covered by isolated
+integration checks. Running the application against the configured database
+and visual interaction remain unverified.

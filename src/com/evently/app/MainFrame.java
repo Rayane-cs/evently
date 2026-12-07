@@ -93,6 +93,13 @@ public final class MainFrame extends JFrame {
         fileMenu.addSeparator();
         fileMenu.add(new JMenuItem(appActions.exitAction));
 
+        JMenu editMenu = new JMenu("Edit");
+        editMenu.setMnemonic('E');
+        editMenu.add(new JMenuItem(appActions.editEventAction));
+        editMenu.add(new JMenuItem(appActions.archiveEventAction));
+        editMenu.addSeparator();
+        editMenu.add(new JMenuItem(appActions.findAction));
+
         JMenu viewMenu = new JMenu("View");
         viewMenu.setMnemonic('V');
         viewMenu.add(new JMenuItem(appActions.dashboardAction));
@@ -114,6 +121,7 @@ public final class MainFrame extends JFrame {
         helpMenu.add(aboutItem);
 
         menuBar.add(fileMenu);
+        menuBar.add(editMenu);
         menuBar.add(viewMenu);
         menuBar.add(helpMenu);
         return menuBar;
