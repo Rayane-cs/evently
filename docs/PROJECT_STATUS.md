@@ -182,3 +182,53 @@ The menu and sidebar invoke the same `AppActions` objects.
 **Step 5 status:** The application shell, navigation, shared actions, menu bar,
 and keyboard bindings are implemented. The only intentional remaining limitation
 is the placeholder content for Dashboard, Events, Participants, and Calendar.
+
+## Step 6 — Events Backend
+
+### Event model and status
+
+`Event` contains the persisted event fields and uses `LocalDateTime` for start/end
+values. `EventStatus` is derived centrally: cancelled events are CANCELLED,
+future events are UPCOMING, active events are ONGOING, and past events are
+COMPLETED. `Category` matches the fixed category table and seed data.
+
+### DAO and service
+
+`CategoryDao` provides category lookup and listing. `EventDao` provides insert,
+update, archive, find, combined search, upcoming listing, conflict detection,
+monthly statistics, and category statistics using prepared statements. Archived
+events are excluded from ordinary queries.
+
+`EventService` owns validation and persistence coordination. It rejects blank or
+oversized names, missing categories and locations, missing or reversed dates,
+past starts for new events, invalid changed starts, and capacities below one.
+Conflict checks reject overlapping events in the same normalized location unless
+the caller explicitly permits saving despite the warning.
+
+`EventDataException` provides a friendly boundary for database failures while
+technical exceptions remain in `logs/evently.log`. No migration was introduced;
+the existing V1 event schema and V2 category seed remain sufficient.
+
+### DataChangeBus
+
+`core.DataChangeBus` provides duplicate-safe listener registration and
+unregistration. Event create, update, and archive operations post change types
+only after successful database operations; notifications are delivered on the EDT.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| `ant resolve` | Passed. |
+| `ant clean compile` | Passed; 38 Java source files compiled. |
+| `ant test-backend` | Passed. A disposable event was created, found, updated, searched, listed, checked for conflict and archive, with DataChangeBus notifications verified. |
+| Invalid date range | Passed through `EventOperationResult.INVALID`. |
+| Invalid capacity | Passed through `EventOperationResult.INVALID`. |
+| Overlap conflict | Passed after correcting the overlap operands; the conflicting event was not inserted. |
+| Statistics | Passed for monthly and category aggregation. |
+| Archive behavior | Passed; archived test events are excluded by ordinary lookup/search. |
+| Test cleanup | Passed; test events are archived and zero test events remain active. |
+| Database startup and Flyway | Existing startup and v1/v2 migrations remain intact. |
+
+No database migration was changed or added. The verification run used XAMPP
+MariaDB and left existing category/user data unchanged.

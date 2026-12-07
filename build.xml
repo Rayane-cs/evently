@@ -3,6 +3,8 @@
     <property name="bin.dir" value="bin"/>
     <property name="lib.dir" value="lib"/>
     <property name="build.dir" value="build"/>
+    <property name="test.dir" value="test"/>
+    <property name="test.bin.dir" value="build/test"/>
     <property name="ivy.version" value="2.6.0"/>
     <property name="ivy.jar" value="${build.dir}/ivy/ivy-${ivy.version}.jar"/>
 
@@ -49,5 +51,29 @@
     <target name="clean">
         <delete dir="${bin.dir}"/>
         <delete dir="${build.dir}"/>
+    </target>
+
+    <target name="test-backend" depends="compile">
+        <mkdir dir="${test.bin.dir}"/>
+        <javac srcdir="${test.dir}" destdir="${test.bin.dir}" release="21"
+               encoding="UTF-8" includeantruntime="false">
+            <classpath>
+                <pathelement location="${bin.dir}"/>
+                <fileset dir="${lib.dir}" includes="*.jar">
+                    <exclude name="*-sources.jar"/>
+                    <exclude name="*-javadoc.jar"/>
+                </fileset>
+            </classpath>
+        </javac>
+        <java classname="com.evently.event.EventBackendCheck" fork="true" failonerror="true">
+            <classpath>
+                <pathelement location="${test.bin.dir}"/>
+                <pathelement location="${bin.dir}"/>
+                <fileset dir="${lib.dir}" includes="*.jar">
+                    <exclude name="*-sources.jar"/>
+                    <exclude name="*-javadoc.jar"/>
+                </fileset>
+            </classpath>
+        </java>
     </target>
 </project>
