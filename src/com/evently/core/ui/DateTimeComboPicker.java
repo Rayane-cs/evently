@@ -259,6 +259,9 @@ public final class DateTimeComboPicker extends JPanel {
      */
     public void setDateTime(LocalDateTime dateTime) {
         Objects.requireNonNull(dateTime, "dateTime cannot be null");
+        if (!containsYear(dateTime.getYear())) {
+            yearCombo.addItem(dateTime.getYear());
+        }
 
         // Temporarily remove listeners to avoid cascading updates
         monthCombo.removeItemListener(dateChangeListener);
@@ -276,6 +279,15 @@ public final class DateTimeComboPicker extends JPanel {
 
         // Re-add listeners
         addListeners();
+    }
+
+    private boolean containsYear(int year) {
+        for (int i = 0; i < yearCombo.getItemCount(); i++) {
+            if (yearCombo.getItemAt(i) == year) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

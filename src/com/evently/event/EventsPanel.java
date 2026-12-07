@@ -24,6 +24,9 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
+import javax.swing.JPopupMenu;
+import javax.swing.JMenuItem;
+import javax.swing.JOptionPane;
 import javax.swing.KeyStroke;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
@@ -163,10 +166,7 @@ public final class EventsPanel extends JPanel implements Refreshable {
 
         JButton newEvent = new JButton("New Event");
         newEvent.putClientProperty("JButton.buttonType", "roundRect");
-        newEvent.addActionListener(event -> ToastManager.show(
-                SwingUtilities.getWindowAncestor(this),
-                ToastType.INFO,
-                "Event creation is available in the next implementation step."));
+        newEvent.addActionListener(event -> openCreateDialog());
         header.add(newEvent, BorderLayout.EAST);
         return header;
     }
@@ -236,6 +236,16 @@ public final class EventsPanel extends JPanel implements Refreshable {
                     prepareSelectedEvent();
                 }
             }
+
+            @Override
+            public void mousePressed(MouseEvent event) {
+                showContextMenu(event);
+            }
+
+            @Override
+            public void mouseReleased(MouseEvent event) {
+                showContextMenu(event);
+            }
         });
         table.getInputMap(javax.swing.JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(
                 KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "openEvent");
@@ -264,14 +274,94 @@ public final class EventsPanel extends JPanel implements Refreshable {
     private void prepareSelectedEvent() {
         int viewRow = table.getSelectedRow();
         if (viewRow < 0) {
+            ToastManager.show(
+                    SwingUtilities.getWindowAncestor(this),
+                    ToastType.WARNING,
+                    "Select an event to edit.");
             return;
         }
         int modelRow = table.convertRowIndexToModel(viewRow);
         Event event = tableModel.getEvent(modelRow);
-        ToastManager.show(
+        openEditDialog(event);
+    }
+
+    private void openCreateDialog() {
+        if (eventService == null) {
+            ToastManager.show(
+                    SwingUtilities.getWindowAncestor(this),
+                    ToastType.ERROR,
+                    "The event service is unavailable.");
+            return;
+        }
+        EventFormDialog dialog = new EventFormDialog(
                 SwingUtilities.getWindowAncestor(this),
-                ToastType.INFO,
-                event.name() + " — details and editing arrive in the next step.");
+                eventService,
+                themeManager,
+                EventFormDialog.Mode.CREATE,
+                null);
+        dialog.setVisible(true);
+    }
+
+    private void openEditDialog(Event event) {
+        if (eventService == null) {
+            ToastManager.show(
+                    SwingUtilities.getWindowAncestor(this),
+                    ToastType.ERROR,
+                    "The event service is unavailable.");
+            return;
+        }
+        EventFormDialog dialog = new EventFormDialog(
+                SwingUtilities.getWindowAncestor(this),
+                eventService,
+                themeManager,
+                EventFormDialog.Mode.EDIT,
+                event);
+        dialog.setVisible(true);
+    }
+
+    private void showContextMenu(MouseEvent event) {
+        if (!event.isPopupTrigger()) {
+            return;
+        }
+        int viewRow = table.rowAtPoint(event.getPoint());
+        if (viewRow < 0) {
+            return;
+        }
+        table.setRowSelectionInterval(viewRow, viewRow);
+        int modelRow = table.convertRowIndexToModel(viewRow);
+        Event selected = tableModel.getEvent(modelRow);
+
+        JPopupMenu menu = new JPopupMenu();
+        JMenuItem edit = new JMenuItem("Edit");
+        edit.addActionListener(action -> openEditDialog(selected));
+        JMenuItem archive = new JMenuItem("Archive");
+        archive.addActionListener(action -> archiveEvent(selected));
+        menu.add(edit);
+        menu.add(archive);
+        menu.show(event.getComponent(), event.getX(), event.getY());
+    }
+
+    private void archiveEvent(Event event) {
+        int choice = JOptionPane.showConfirmDialog(
+                SwingUtilities.getWindowAncestor(this),
+                "Archive \"" + event.name() + "\"?\nThe event record will be hidden.",
+                "Archive Event",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE);
+        if (choice != JOptionPane.YES_OPTION) {
+            return;
+        }
+        if (eventService.archive(event.id())) {
+            ToastManager.show(
+                    SwingUtilities.getWindowAncestor(this),
+                    ToastType.SUCCESS,
+                    "Event archived.");
+        } else {
+            ToastManager.show(
+                    SwingUtilities.getWindowAncestor(this),
+                    ToastType.WARNING,
+                    "The event is no longer available.");
+        }
     }
 
     private void resetFilters() {
