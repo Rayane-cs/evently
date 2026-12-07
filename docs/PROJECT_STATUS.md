@@ -283,3 +283,50 @@ that details/editing belongs to the next step.
 Remaining limitations: registration occupancy counts are not exposed, SVG icon
 assets are still absent, and visual mouse/key interaction was not independently
 recorded with an accessibility UI tool.
+
+## Step 8 — Event Form
+
+### EventFormDialog
+
+`EventFormDialog` provides modal CREATE and EDIT modes. It loads database
+categories, reuses `DateTimeComboPicker`, and converts the entered values into
+the existing `Event` model. CREATE initializes a future rounded start and a
+one-hour end; EDIT preserves the event ID, timestamps, capacity, category,
+location, description, and cancelled state.
+
+Save and Cancel actions are available, with Ctrl+S and Escape bindings. Duplicate
+submissions are blocked while persistence is running. Successful saves close the
+dialog and post a success toast; service and database failures preserve the
+dialog and show a friendly error.
+
+### Validation and conflicts
+
+The dialog validates name, category, location, date range, past starts, and
+capacity close to their fields and clears field errors after correction.
+Conflict detection comes from `EventService`; a warning offers Save Anyway or
+Go Back. `Save Anyway` confirms the conflict once for the current attempt, and
+field changes reset the confirmation so a modified form receives a fresh check.
+
+### EventsPanel integration
+
+New Event opens CREATE mode. Double-click and Enter open the selected event in
+EDIT mode using model-to-view row conversion. Context-menu Edit and Archive
+actions use the selected event and `EventService`. Event create/update/archive
+operations continue to refresh the panel through `DataChangeBus`.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| `ant resolve` | Passed. |
+| `ant clean compile` | Passed. |
+| `ant test-event-form` | Passed; CREATE and EDIT populate/save correctly and test rows were archived. |
+| Inline validation | Passed for blank name in the disposable dialog check. |
+| Create mode | Passed through disposable database create and success-close behavior. |
+| Edit mode | Passed through disposable database update and populated-name assertion. |
+| Conflict handling | Backend conflict test passed in Step 6; modal choice behavior NOT manually verified. |
+| Keyboard bindings | Implemented Ctrl+S and Escape; manual key interaction NOT VERIFIED. |
+| Database startup | Existing startup/Flyway behavior remained intact. |
+| Toast parent fallback | Passed; a toast with a hidden dialog parent now falls back to screen-center positioning. |
+
+No migration was added. The disposable form test left zero active test events.

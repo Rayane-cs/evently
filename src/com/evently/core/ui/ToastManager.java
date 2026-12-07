@@ -132,6 +132,15 @@ public final class ToastManager {
                     int y = screenCenter.y - (toasts.size() * (TOAST_HEIGHT + SPACING)) / 2 + i * (TOAST_HEIGHT + SPACING);
                     toast.setLocation(x, y);
                 }
+            } else if (!parent.isShowing()) {
+                Point screenCenter = getScreenCenter();
+                for (int i = 0; i < toasts.size(); i++) {
+                    ToastWindow toast = toasts.get(i);
+                    int x = screenCenter.x - TOAST_WIDTH / 2;
+                    int y = screenCenter.y - (toasts.size() * (TOAST_HEIGHT + SPACING)) / 2
+                            + i * (TOAST_HEIGHT + SPACING);
+                    toast.setLocation(x, y);
+                }
             } else {
                 // Bottom-right of parent window
                 Point parentLocation = parent.getLocationOnScreen();
