@@ -12,6 +12,9 @@ import javax.swing.UIManager;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Insets;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 import java.util.prefs.BackingStoreException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -29,6 +32,7 @@ public final class ThemeManager {
     public static final String METADATA_FONT_KEY = "Evently.metadataFont";
 
     private final Preferences preferences = Preferences.userNodeForPackage(ThemeManager.class);
+    private final List<Consumer<Theme>> themeChangeListeners = new CopyOnWriteArrayList<>();
     private Theme currentTheme = Theme.light();
     private boolean initialized;
 
@@ -39,6 +43,17 @@ public final class ThemeManager {
         currentTheme = "dark".equals(savedTheme) ? Theme.dark() : Theme.light();
         install(currentTheme);
         initialized = true;
+    }
+
+    public void addThemeChangeListener(Consumer<Theme> listener) {
+        requireEdt();
+        themeChangeListeners.add(listener);
+        listener.accept(currentTheme);
+    }
+
+    public void removeThemeChangeListener(Consumer<Theme> listener) {
+        requireEdt();
+        themeChangeListeners.remove(listener);
     }
 
     public Theme getCurrentTheme() {
@@ -72,6 +87,13 @@ public final class ThemeManager {
             throw exception;
         }
         FlatAnimatedLafChange.hideSnapshotWithAnimation();
+        notifyThemeChanged();
+    }
+
+    private void notifyThemeChanged() {
+        for (Consumer<Theme> listener : themeChangeListeners) {
+            listener.accept(currentTheme);
+        }
     }
 
     private static void install(Theme theme) {

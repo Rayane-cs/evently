@@ -128,3 +128,57 @@ Added temporary demo tabs in `Main.java`:
 | Existing functionality preserved | Database Retry/Exit dialog, theme persistence, Inter font all intact. |
 
 **Known limitations**: SVG icon assets not yet supplied (expected per SPEC §10); toast icons show warnings but fall back gracefully. Demo tabs are temporary and will be replaced by the final application shell in Step 5.
+
+## Step 5 — Application Shell & Navigation
+
+### MainFrame and sidebar
+
+`MainFrame` is the permanent 1280 x 800 application window with a 1000 x 650
+minimum size. It is composed from a fixed sidebar and a central `CardLayout`
+content area. The sidebar contains the Evently wordmark, Dashboard, Events,
+Participants and Calendar navigation, plus the theme toggle.
+
+Navigation buttons use the existing `Icons` helper and `Theme` tokens. The active
+page is shown with the selected background and primary foreground; hover feedback
+uses the theme hover token. Sidebar and page text/background colors update
+through `ThemeManager` theme-change listeners without recreating `MainFrame`.
+
+### Navigation and shared actions
+
+`NavigationManager` owns the four page registrations and switches them with
+`CardLayout`. `AppActions` owns the shared `Action` objects used by sidebar
+buttons, menu items and root-pane shortcuts.
+
+The shell includes placeholder panels in `dashboard`, `event`, `participant`,
+and `calendar`. Each independently maintainable placeholder implements
+`Refreshable`; active-page refresh is currently a no-op because no page data
+has been implemented.
+
+### Menu bar and shortcuts
+
+The menu bar contains File (Exit), View (Dashboard, Events, Participants,
+Calendar, Toggle Theme, Refresh), and Help (About Evently). No nonfunctional
+Edit menu items were added.
+
+Root-pane shortcuts are Ctrl+1, Ctrl+2, Ctrl+3, Ctrl+4, F5, Ctrl+Q, and Ctrl+T.
+The menu and sidebar invoke the same `AppActions` objects.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| `ant resolve` | Passed. |
+| `ant clean compile` | Passed; 28 Java source files compiled. |
+| `ant run` | Passed startup with XAMPP MariaDB running; Flyway validated v2; the Evently shell process remained running. |
+| Frame title and size | Verified with EDT shell check: title `Evently`, size 1280 x 800, minimum 1000 x 650. |
+| Navigation | Verified by EDT shell check for all four pages and active-page state. |
+| Shared shortcuts and actions | Verified by EDT shell check for shared dashboard and exit actions. |
+| Menu bar | Verified by EDT shell check: File, View, and Help menus present. |
+| Theme toggle | Verified by EDT shell check; light/dark switch updated `ThemeManager` state. |
+| Database startup and migrations | Preserved; startup validated existing v2 migrations. |
+| Retry/Exit startup behavior | Source flow preserved; not re-tested offline in this step. |
+| Missing SVG assets | The existing icon helper falls back gracefully and logs missing Lucide files. |
+
+**Step 5 status:** The application shell, navigation, shared actions, menu bar,
+and keyboard bindings are implemented. The only intentional remaining limitation
+is the placeholder content for Dashboard, Events, Participants, and Calendar.

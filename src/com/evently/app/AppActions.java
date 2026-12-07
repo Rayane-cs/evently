@@ -1,0 +1,97 @@
+package com.evently.app;
+
+import com.evently.core.ui.ThemeManager;
+
+import java.awt.event.ActionEvent;
+import java.awt.event.KeyEvent;
+import java.awt.event.WindowEvent;
+import javax.swing.AbstractAction;
+import javax.swing.Action;
+import javax.swing.JComponent;
+import javax.swing.JFrame;
+import javax.swing.KeyStroke;
+
+/** Reusable application actions shared by the menu, sidebar, and shortcuts. */
+public final class AppActions {
+    private final JFrame frame;
+    private final ThemeManager themeManager;
+    private final NavigationManager navigation;
+
+    public final Action dashboardAction;
+    public final Action eventsAction;
+    public final Action participantsAction;
+    public final Action calendarAction;
+    public final Action themeAction;
+    public final Action refreshAction;
+    public final Action exitAction;
+
+    public AppActions(JFrame frame, ThemeManager themeManager, NavigationManager navigation) {
+        this.frame = frame;
+        this.themeManager = themeManager;
+        this.navigation = navigation;
+
+        dashboardAction = navigationAction("Dashboard", NavigationManager.Page.DASHBOARD);
+        dashboardAction.putValue(Action.ACCELERATOR_KEY, KeyStroke.getKeyStroke(KeyEvent.VK_1, KeyEvent.CTRL_DOWN_MASK));
+        dashboardAction.putValue(Action.MNEMONIC_KEY, KeyEvent.VK_D);
+
+        eventsAction = navigationAction("Events", NavigationManager.Page.EVENTS);
+        eventsAction.putValue(Action.ACCELERATOR_KEY, KeyStroke.getKeyStroke(KeyEvent.VK_2, KeyEvent.CTRL_DOWN_MASK));
+
+        participantsAction = navigationAction("Participants", NavigationManager.Page.PARTICIPANTS);
+        participantsAction.putValue(Action.ACCELERATOR_KEY, KeyStroke.getKeyStroke(KeyEvent.VK_3, KeyEvent.CTRL_DOWN_MASK));
+
+        calendarAction = navigationAction("Calendar", NavigationManager.Page.CALENDAR);
+        calendarAction.putValue(Action.ACCELERATOR_KEY, KeyStroke.getKeyStroke(KeyEvent.VK_4, KeyEvent.CTRL_DOWN_MASK));
+
+        themeAction = new AbstractAction("Toggle Theme") {
+            @Override
+            public void actionPerformed(ActionEvent event) {
+                themeManager.toggleTheme();
+            }
+        };
+        themeAction.putValue(Action.ACCELERATOR_KEY, KeyStroke.getKeyStroke(KeyEvent.VK_T,
+                KeyEvent.CTRL_DOWN_MASK));
+
+        refreshAction = new AbstractAction("Refresh") {
+            @Override
+            public void actionPerformed(ActionEvent event) {
+                navigation.refreshCurrentPage();
+            }
+        };
+        refreshAction.putValue(Action.ACCELERATOR_KEY, KeyStroke.getKeyStroke(KeyEvent.VK_F5, 0));
+
+        exitAction = new AbstractAction("Exit") {
+            @Override
+            public void actionPerformed(ActionEvent event) {
+                frame.dispatchEvent(new WindowEvent(frame, WindowEvent.WINDOW_CLOSING));
+            }
+        };
+        exitAction.putValue(Action.ACCELERATOR_KEY, KeyStroke.getKeyStroke(KeyEvent.VK_Q, KeyEvent.CTRL_DOWN_MASK));
+    }
+
+    private Action navigationAction(String name, NavigationManager.Page page) {
+        return new AbstractAction(name) {
+            @Override
+            public void actionPerformed(ActionEvent event) {
+                navigation.navigate(page);
+            }
+        };
+    }
+
+    public void registerShortcuts() {
+        registerKey(KeyStroke.getKeyStroke(KeyEvent.VK_1, KeyEvent.CTRL_DOWN_MASK), "dashboard", dashboardAction);
+        registerKey(KeyStroke.getKeyStroke(KeyEvent.VK_2, KeyEvent.CTRL_DOWN_MASK), "events", eventsAction);
+        registerKey(KeyStroke.getKeyStroke(KeyEvent.VK_3, KeyEvent.CTRL_DOWN_MASK), "participants", participantsAction);
+        registerKey(KeyStroke.getKeyStroke(KeyEvent.VK_4, KeyEvent.CTRL_DOWN_MASK), "calendar", calendarAction);
+        registerKey(KeyStroke.getKeyStroke(KeyEvent.VK_F5, 0), "refresh", refreshAction);
+        registerKey(KeyStroke.getKeyStroke(KeyEvent.VK_Q, KeyEvent.CTRL_DOWN_MASK), "exit", exitAction);
+        registerKey(KeyStroke.getKeyStroke(KeyEvent.VK_T,
+                        KeyEvent.CTRL_DOWN_MASK),
+                "toggleTheme", themeAction);
+    }
+
+    private void registerKey(KeyStroke keyStroke, String name, Action action) {
+        frame.getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(keyStroke, name);
+        frame.getRootPane().getActionMap().put(name, action);
+    }
+}
