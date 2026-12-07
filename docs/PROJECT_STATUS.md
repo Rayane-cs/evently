@@ -232,3 +232,54 @@ only after successful database operations; notifications are delivered on the ED
 
 No database migration was changed or added. The verification run used XAMPP
 MariaDB and left existing category/user data unchanged.
+
+## Step 7 — Events Screen
+
+### Events browsing
+
+`EventsPanel` replaces the shell placeholder and loads events through
+`EventService.search()` in a `SwingWorker`. Name search is debounced by 250 ms.
+Category choices come from the category DAO through the service, and status choices
+use `EventStatus`.
+
+The panel provides table and card views over the same loaded event list. The
+table uses `EventTableModel`, a sortable `JTable`, formatted dates, and status
+rendering. The seats column explicitly shows `— / capacity` because registration
+occupancy is not available in the Step 6 backend. Card view displays the event
+name, category, dates, location, capacity, and status with theme-aware borders
+and hover feedback.
+
+Loading, no-events, no-results, and error states remain separate from the data
+views. Database or service failures use an Events-screen retry state and
+`ToastManager`; raw SQL exceptions are not shown to the user.
+
+### Refresh and shortcuts
+
+`EventsPanel` implements `Refreshable` and re-loads event data from F5 through
+the existing navigation actions. It subscribes to relevant `DataChangeBus`
+event types and unregisters its listeners and theme listener when disposed.
+Outdated worker results are ignored with a request sequence.
+
+Ctrl+F focuses the search field only while the Events panel is showing.
+Double-click or Enter on a selected table row provides an informational toast
+that details/editing belongs to the next step.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| `ant resolve` | Passed. |
+| `ant clean compile` | Passed; 39 Java source files compiled. |
+| `ant run` | Passed with XAMPP MariaDB and v1/v2 Flyway state. |
+| Database loading | Passed with one disposable future event; no startup or loading exceptions appeared. |
+| Test cleanup | Passed; the disposable event was archived and has zero active rows. |
+| Search/filter architecture | Implemented with 250 ms debounce and combined service filters. |
+| Table sorting and model conversion | Implemented; manual sorted-selection interaction NOT VERIFIED. |
+| Card/table switching | Implemented; filter state is retained; visual switching NOT VERIFIED. |
+| Theme integration | Implemented with existing Theme/UIManager tokens; visual light/dark comparison NOT VERIFIED. |
+| Ctrl+F / F5 | Ctrl+F implemented; F5 uses existing Refreshable navigation path. Manual key checks NOT VERIFIED. |
+| Empty/no-results/error/loading states | Implemented; database-empty state was observed through runtime startup with zero active events. |
+
+Remaining limitations: registration occupancy counts are not exposed, SVG icon
+assets are still absent, and visual mouse/key interaction was not independently
+recorded with an accessibility UI tool.
