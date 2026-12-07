@@ -365,7 +365,7 @@ types through `DataChangeBus`; invalid and unsuccessful operations do not.
 |---|---|
 | `ant resolve` | Passed. |
 | `ant clean compile` | Passed; 45 Java source files compiled. |
-| `ant test-participants` | Passed twice against a uniquely named temporary database. The test applied existing migrations and removed only its own database afterward. |
+| `ant test-participants` | Passed against a uniquely named temporary database, including a final rerun after adding phone-length coverage. The test applied existing migrations and removed only its own database afterward. |
 | Participant validation, duplicate handling, and length limits | Passed for required names, character rules, e-mail/phone formats, duplicates on create/update, unchanged contact fields, and column limits. |
 | DAO operations | Passed for insert, generated ID, lookup, update, combined/field search, active listing/count, and archive exclusion. |
 | DataChangeBus | Passed for successful create/update/archive; invalid, duplicate, and repeated archive operations emitted no notifications. |
