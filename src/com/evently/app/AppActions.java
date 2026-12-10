@@ -1,6 +1,8 @@
 package com.evently.app;
 
 import com.evently.core.ui.ThemeManager;
+import com.evently.core.ui.ToastManager;
+import com.evently.core.ui.ToastManager.ToastType;
 import com.evently.event.EventsPanel;
 import com.evently.participant.ParticipantsPanel;
 
@@ -25,6 +27,7 @@ public final class AppActions {
     public final Action dashboardAction;
     public final Action eventsAction;
     public final Action participantsAction;
+    public final Action newEventAction;
     public final Action newParticipantAction;
     public final Action editEventAction;
     public final Action archiveEventAction;
@@ -33,6 +36,10 @@ public final class AppActions {
     public final Action refreshAction;
     public final Action findAction;
     public final Action exitAction;
+    public final Action saveAction;
+    public final Action helpAction;
+    public final Action shortcutsAction;
+    public final Action aboutAction;
 
     public AppActions(JFrame frame, ThemeManager themeManager, NavigationManager navigation,
                       EventsPanel eventsPanel, ParticipantsPanel participantsPanel) {
@@ -51,6 +58,16 @@ public final class AppActions {
 
         participantsAction = navigationAction("Participants", NavigationManager.Page.PARTICIPANTS);
         participantsAction.putValue(Action.ACCELERATOR_KEY, KeyStroke.getKeyStroke(KeyEvent.VK_3, KeyEvent.CTRL_DOWN_MASK));
+
+        newEventAction = new AbstractAction("New Event") {
+            @Override
+            public void actionPerformed(ActionEvent event) {
+                navigation.navigate(NavigationManager.Page.EVENTS);
+                eventsPanel.openCreateDialog();
+            }
+        };
+        newEventAction.putValue(Action.ACCELERATOR_KEY,
+                KeyStroke.getKeyStroke(KeyEvent.VK_N, KeyEvent.CTRL_DOWN_MASK));
 
         newParticipantAction = new AbstractAction("Add Participant") {
             @Override
@@ -130,6 +147,38 @@ public final class AppActions {
             }
         };
         exitAction.putValue(Action.ACCELERATOR_KEY, KeyStroke.getKeyStroke(KeyEvent.VK_Q, KeyEvent.CTRL_DOWN_MASK));
+
+        saveAction = new AbstractAction("Save") {
+            @Override
+            public void actionPerformed(ActionEvent event) {
+                ToastManager.show(frame, ToastType.INFO, "Nothing to save.");
+            }
+        };
+        saveAction.putValue(Action.ACCELERATOR_KEY,
+                KeyStroke.getKeyStroke(KeyEvent.VK_S, KeyEvent.CTRL_DOWN_MASK));
+
+        helpAction = new AbstractAction("Help / Instructions") {
+            @Override
+            public void actionPerformed(ActionEvent event) {
+                new HelpDialog(frame, themeManager).setVisible(true);
+            }
+        };
+        helpAction.putValue(Action.ACCELERATOR_KEY,
+                KeyStroke.getKeyStroke(KeyEvent.VK_F1, 0));
+
+        shortcutsAction = new AbstractAction("Keyboard Shortcuts") {
+            @Override
+            public void actionPerformed(ActionEvent event) {
+                new KeyboardShortcutsDialog(frame, themeManager).setVisible(true);
+            }
+        };
+
+        aboutAction = new AbstractAction("About Evently") {
+            @Override
+            public void actionPerformed(ActionEvent event) {
+                new AboutDialog(frame, themeManager).setVisible(true);
+            }
+        };
     }
 
     private Action navigationAction(String name, NavigationManager.Page page) {
@@ -147,8 +196,13 @@ public final class AppActions {
         registerKey(KeyStroke.getKeyStroke(KeyEvent.VK_3, KeyEvent.CTRL_DOWN_MASK), "participants", participantsAction);
         registerKey(KeyStroke.getKeyStroke(KeyEvent.VK_4, KeyEvent.CTRL_DOWN_MASK), "calendar", calendarAction);
         registerKey(KeyStroke.getKeyStroke(KeyEvent.VK_N,
+                KeyEvent.CTRL_DOWN_MASK),
+                "newEvent", newEventAction);
+        registerKey(KeyStroke.getKeyStroke(KeyEvent.VK_N,
                 KeyEvent.CTRL_DOWN_MASK | KeyEvent.SHIFT_DOWN_MASK),
                 "newParticipant", newParticipantAction);
+        registerKey(KeyStroke.getKeyStroke(KeyEvent.VK_S, KeyEvent.CTRL_DOWN_MASK),
+                "save", saveAction);
         registerKey(KeyStroke.getKeyStroke(KeyEvent.VK_F, KeyEvent.CTRL_DOWN_MASK), "find", findAction);
         registerKey(KeyStroke.getKeyStroke(KeyEvent.VK_E, KeyEvent.CTRL_DOWN_MASK),
                 "editEvent", editEventAction);
@@ -159,6 +213,8 @@ public final class AppActions {
         registerKey(KeyStroke.getKeyStroke(KeyEvent.VK_T,
                         KeyEvent.CTRL_DOWN_MASK),
                 "toggleTheme", themeAction);
+        registerKey(KeyStroke.getKeyStroke(KeyEvent.VK_F1, 0),
+                "help", helpAction);
     }
 
     private void registerKey(KeyStroke keyStroke, String name, Action action) {

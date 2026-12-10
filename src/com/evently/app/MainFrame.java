@@ -99,7 +99,9 @@ public final class MainFrame extends JFrame {
 
         JMenu fileMenu = new JMenu("File");
         fileMenu.setMnemonic('F');
+        fileMenu.add(new JMenuItem(appActions.newEventAction));
         fileMenu.add(new JMenuItem(appActions.newParticipantAction));
+        fileMenu.add(new JMenuItem(appActions.saveAction));
         fileMenu.addSeparator();
         fileMenu.add(new JMenuItem(appActions.exitAction));
 
@@ -122,13 +124,9 @@ public final class MainFrame extends JFrame {
 
         JMenu helpMenu = new JMenu("Help");
         helpMenu.setMnemonic('H');
-        JMenuItem aboutItem = new JMenuItem("About Evently");
-        aboutItem.addActionListener(event -> javax.swing.JOptionPane.showMessageDialog(
-                this,
-                "Evently\nA desktop event planning application.\nVersion 1.0",
-                "About Evently",
-                javax.swing.JOptionPane.INFORMATION_MESSAGE));
-        helpMenu.add(aboutItem);
+        helpMenu.add(new JMenuItem(appActions.helpAction));
+        helpMenu.add(new JMenuItem(appActions.shortcutsAction));
+        helpMenu.add(new JMenuItem(appActions.aboutAction));
 
         menuBar.add(fileMenu);
         menuBar.add(editMenu);

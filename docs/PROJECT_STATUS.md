@@ -567,3 +567,41 @@ shared `Refreshable` refresh path.
 The Dashboard implementation and isolated database checks are complete.
 Running it against the configured database and visual interaction remain
 outstanding.
+
+## Step 16 — Help, About and Keyboard Shortcuts
+
+Added themed Help, Keyboard Shortcuts, and About dialogs from the Help menu
+and F1 shortcut. Help instructions describe only implemented behavior:
+events, participants, registrations, waitlists, dashboard, and navigation.
+The Calendar section explicitly identifies the Calendar screen as unfinished
+because it remains a placeholder.
+
+About uses `src/resources/app.properties` for version `1.0`, lists the
+implemented technology stack, and does not invent an author or license holder.
+Repository information is limited to the configured GitHub remote.
+
+`AppActions` now provides real New Event, Save, Help, Shortcuts, About,
+navigation, refresh, theme, exit, and search actions. Ctrl+N creates events;
+Ctrl+Shift+N creates participants; Ctrl+S saves only from active event and
+participant form input maps, otherwise it reports "Nothing to save."
+Delete remains context-sensitive to the Events table/details panel and is not
+an archive action while typing.
+
+The shortcut reference is generated from `ShortcutCatalog`, so dialogs and
+code share the same implemented shortcut list. Existing participant-event,
+event-form, participant-form, and event-details Escape bindings remain intact.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| `ant resolve` | Passed. |
+| `ant compile` | Passed; Help, About, shortcut catalog, and resources compiled. |
+| `ant test-help` | Passed in the EDT; verified all dialog titles and the required shortcut entries. |
+| `ant test-help test-dashboard test-participant-events test-registrations test-event-details test-participants` | Passed; all six integration checks completed successfully on disposable databases or EDT where applicable. |
+| `ant clean compile` | Not reliable in this Windows workspace because Ant may fail to delete `build/ivy/ivy-2.6.0.jar`. |
+| `ant run` | Not run because startup may migrate or change the configured database. |
+| Visual/theme checks | Dialog appearance and manual shortcut interaction were not visually inspected. |
+
+Step 16 implementation is complete; no README shortcut section exists to
+update. The Calendar feature and visual interaction remain outside this step.

@@ -224,4 +224,29 @@
             </classpath>
         </java>
     </target>
+
+    <target name="test-help" depends="compile">
+        <mkdir dir="${test.bin.dir}"/>
+        <javac srcdir="${test.dir}" destdir="${test.bin.dir}" release="21"
+               encoding="UTF-8" includeantruntime="false">
+            <classpath>
+                <pathelement location="${bin.dir}"/>
+                <fileset dir="${lib.dir}" includes="*.jar">
+                    <exclude name="*-sources.jar"/>
+                    <exclude name="*-javadoc.jar"/>
+                </fileset>
+            </classpath>
+        </javac>
+        <java classname="com.evently.app.HelpDialogsCheck"
+              fork="true" failonerror="true">
+            <classpath>
+                <pathelement location="${test.bin.dir}"/>
+                <pathelement location="${bin.dir}"/>
+                <fileset dir="${lib.dir}" includes="*.jar">
+                    <exclude name="*-sources.jar"/>
+                    <exclude name="*-javadoc.jar"/>
+                </fileset>
+            </classpath>
+        </java>
+    </target>
 </project>
