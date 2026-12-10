@@ -5,9 +5,10 @@ public enum RegistrationStatus {
     REGISTERED,
     WAITLISTED,
     ATTENDED,
-    ABSENT;
+    ABSENT,
+    CANCELLED;
 
     public boolean occupiesSeat() {
-        return this != WAITLISTED;
+        return this == REGISTERED || this == ATTENDED || this == ABSENT;
     }
 }

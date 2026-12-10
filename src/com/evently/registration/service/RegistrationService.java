@@ -120,14 +120,21 @@ public final class RegistrationService {
                 return RegistrationOperationResult.invalid("Registration not found.");
             }
             Registration current = currentResult.get();
-            if (!registrationDao.delete(connection, registrationId)) {
+            if (current.status() == RegistrationStatus.CANCELLED) {
+                return RegistrationOperationResult.invalid("Registration is already cancelled.");
+            }
+            if (!registrationDao.updateStatus(
+                    connection, registrationId, RegistrationStatus.CANCELLED)) {
                 return RegistrationOperationResult.invalid("Registration not found.");
             }
             Event event = eventResult.get();
-            if (!event.archived() && !event.cancelled()) {
-                promoteWaitlist(connection, event);
+            int promoted = 0;
+            if (current.status().occupiesSeat() && !event.archived() && !event.cancelled()) {
+                promoted = promoteWaitlist(connection, event);
             }
-            return RegistrationOperationResult.success();
+            return RegistrationOperationResult.success(promoted > 0
+                    ? "Registration cancelled. The next waitlisted participant was promoted."
+                    : "Registration cancelled.");
         });
         if (result.successful()) {
             DataChangeBus.post(DataChangeBus.ChangeType.REGISTRATION_CHANGED);
@@ -163,6 +170,10 @@ public final class RegistrationService {
                     registrationDao.findByIdForUpdate(connection, registrationId);
             if (current.isEmpty()) {
                 return RegistrationOperationResult.invalid("Registration not found.");
+            }
+            if (current.get().status() == RegistrationStatus.CANCELLED) {
+                return RegistrationOperationResult.invalid(
+                        "Attendance cannot be updated for a cancelled registration.");
             }
             if (current.get().status() == RegistrationStatus.WAITLISTED) {
                 return RegistrationOperationResult.invalid(

@@ -496,3 +496,38 @@ No database migration was needed.
 The details panel and service flows are implemented and covered by isolated
 integration checks. Running the application against the configured database
 and visual interaction remain unverified.
+
+## Step 13 — Participant Event Management
+
+Added an Events action to the Participants toolbar and context menu. The
+participant event dialog shows registration history and counts, supports
+search and sorting, and allows eligible participants to be added to active
+events, registrations to be cancelled, and attendance to be marked. Full-event
+registration still requires explicit waitlist consent. Archived event and
+participant history remains visible, while archived participants cannot be
+changed. Operations run in `SwingWorker`; registration, event, and participant
+changes refresh the dialog through `DataChangeBus`. The dialog supports
+Ctrl+F to focus search, F5 to refresh, and Escape to close.
+
+Registration cancellation now retains the row as `CANCELLED` instead of
+deleting history. A forward-only Flyway V4 migration adds that status and
+replaces the event/participant unique key with a generated-column unique key:
+multiple cancelled history rows are allowed, while at most one active
+registration per event and participant remains enforced by the database.
+Cancelled rows do not occupy seats, and cancelling an occupying registration
+continues to promote the earliest eligible waitlisted participant.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| `ant resolve` | Passed; Ivy resolved all declared dependencies. |
+| `ant compile` | Passed; 56 production sources compiled. |
+| `ant test-participant-events test-registrations test-event-details test-participants` | Passed; all four checks completed against isolated disposable MariaDB databases, which were dropped afterward. Covered participant registration history, waitlist/cancellation summaries, retained cancellation rows, re-registration after cancellation, existing registration/capacity behavior, event details, and participant backend regressions. |
+| `ant clean compile` | Could not complete: Ant failed to delete `build/ivy/ivy-2.6.0.jar` during `clean`. A subsequent `ant compile` succeeded. |
+| `ant run` | Not run because startup would apply V4 to the configured Evently database; no migration was applied to that database. |
+| Visual checks | Light/dark rendering and manual interaction were not visually inspected. |
+
+The participant event management flow and migration are implemented and
+covered by isolated integration checks. Startup against the configured
+database and visual UI verification remain outstanding.

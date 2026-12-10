@@ -134,6 +134,15 @@ public final class EventService {
         }
     }
 
+    public Optional<Event> findByIdIncludingArchived(int eventId) {
+        try {
+            return eventDao.findByIdIncludingArchived(eventId);
+        } catch (SQLException exception) {
+            LOGGER.log(Level.SEVERE, "Unable to find event including archived records.", exception);
+            throw new EventDataException("Could not load the event.", exception);
+        }
+    }
+
     public List<Event> search(String name, Integer categoryId, EventStatus status) {
         try {
             return eventDao.search(name, categoryId, status);

@@ -119,7 +119,8 @@ public final class RegistrationDao {
     public Optional<Registration> findByEventAndParticipant(
             Connection connection, int eventId, int participantId) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
-                SELECT_REGISTRATIONS + " WHERE event_id = ? AND participant_id = ?")) {
+                SELECT_REGISTRATIONS
+                        + " WHERE event_id = ? AND participant_id = ? AND status <> 'CANCELLED'")) {
             statement.setInt(1, eventId);
             statement.setInt(2, participantId);
             try (ResultSet result = statement.executeQuery()) {

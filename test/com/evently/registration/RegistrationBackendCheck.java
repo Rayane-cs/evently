@@ -77,6 +77,7 @@ public final class RegistrationBackendCheck {
             try {
                 verifyFifoAndCapacity(events, participants, registrations, categoryId,
                         registrationNotifications);
+                verifyCancellationHistory(events, participants, registrations, categoryId, database);
                 verifyArchivedWaitlistEntry(events, participants, registrations, categoryId,
                         registrationNotifications);
                 verifyRollback(events, participants, registrations, categoryId,
@@ -127,7 +128,13 @@ public final class RegistrationBackendCheck {
         require(notificationCount(notifications) == beforeDuplicate,
                 "failed duplicate registration published a notification");
 
-        successful(registrations.cancel(firstRegistration.id()), "cancel first registration");
+        RegistrationOperationResult cancellation = registrations.cancel(firstRegistration.id());
+        successful(cancellation, "cancel first registration");
+        require(cancellation.message().contains("promoted"),
+                "seat cancellation did not report waitlist promotion");
+        require(registrations.findById(firstRegistration.id()).orElseThrow().status()
+                        == RegistrationStatus.CANCELLED,
+                "seat cancellation did not preserve the registration history");
         require(registrations.findById(secondRegistration.id()).orElseThrow().status()
                         == RegistrationStatus.REGISTERED,
                 "earliest waitlisted participant was not promoted first");
@@ -159,8 +166,8 @@ public final class RegistrationBackendCheck {
                 "absent status count is incorrect");
         require(registrations.countOccupied(event.id()) == 2,
                 "attendance statuses were not counted as occupied seats");
-        require(registrations.listByEvent(event.id()).size() == 2,
-                "cancelled registration was not removed");
+        require(registrations.listByEvent(event.id()).size() == 3,
+                "cancelled registration history was not retained");
         flushDataChangeBus();
 
         Participant archivedParticipant = createParticipant(participants);
@@ -170,6 +177,55 @@ public final class RegistrationBackendCheck {
         require(!archivedRegistration.successful()
                         && archivedRegistration.message().contains("Active participant"),
                 "archived participant was allowed to register");
+    }
+
+    private static void verifyCancellationHistory(
+            EventService events, ParticipantService participants,
+            RegistrationService registrations, int categoryId, Database database) throws Exception {
+        Event event = createEvent(events, categoryId, 1);
+        Participant seated = createParticipant(participants);
+        Participant waitlisted = createParticipant(participants);
+        Registration seatedRegistration = register(registrations, event, seated);
+        Registration waitingRegistration = register(registrations, event, waitlisted);
+
+        RegistrationOperationResult waitingCancellation =
+                registrations.cancel(waitingRegistration.id());
+        successful(waitingCancellation, "cancel waitlisted registration");
+        require(waitingCancellation.message().equals("Registration cancelled."),
+                "waitlist cancellation incorrectly reported a seat promotion");
+        require(registrations.findById(waitingRegistration.id()).orElseThrow().status()
+                        == RegistrationStatus.CANCELLED,
+                "waitlist cancellation did not preserve history");
+        require(registrations.countOccupied(event.id()) == 1,
+                "cancelling a waitlisted registration changed occupied capacity");
+
+        successful(registrations.cancel(seatedRegistration.id()), "cancel seated registration");
+        require(registrations.findById(seatedRegistration.id()).orElseThrow().status()
+                        == RegistrationStatus.CANCELLED,
+                "seat cancellation did not preserve history");
+        require(registrations.countOccupied(event.id()) == 0,
+                "cancelled registration still occupies an event seat");
+        RegistrationOperationResult rejoined = registrations.register(event.id(), waitlisted.id());
+        require(rejoined.successful()
+                        && rejoined.registration().status() == RegistrationStatus.REGISTERED,
+                "participant could not register again after cancellation");
+        require(registrations.listByEvent(event.id()).size() == 3,
+                "re-registration removed prior cancellation history");
+
+        boolean duplicateRejected = false;
+        try (Connection connection = database.getConnection();
+             PreparedStatement statement = connection.prepareStatement("""
+                     INSERT INTO registrations (event_id, participant_id, status)
+                     VALUES (?, ?, 'WAITLISTED')
+                     """)) {
+            statement.setInt(1, event.id());
+            statement.setInt(2, waitlisted.id());
+            statement.executeUpdate();
+        } catch (SQLException expected) {
+            duplicateRejected = true;
+        }
+        require(duplicateRejected,
+                "database allowed a second active registration after preserving cancelled history");
     }
 
     private static void verifyArchivedWaitlistEntry(

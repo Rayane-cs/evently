@@ -30,6 +30,10 @@ public record RegistrationOperationResult(
         return new RegistrationOperationResult(Outcome.SUCCESS, null, null);
     }
 
+    public static RegistrationOperationResult success(String message) {
+        return new RegistrationOperationResult(Outcome.SUCCESS, null, message);
+    }
+
     public static RegistrationOperationResult invalid(String message) {
         return new RegistrationOperationResult(Outcome.INVALID, null, message);
     }

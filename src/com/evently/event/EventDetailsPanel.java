@@ -84,10 +84,13 @@ public final class EventDetailsPanel extends JPanel {
     private final JPanel contentPanel = new JPanel();
     private final RegistrationTableModel registeredModel = new RegistrationTableModel();
     private final RegistrationTableModel waitlistedModel = new RegistrationTableModel();
+    private final RegistrationTableModel cancelledModel = new RegistrationTableModel();
     private final JTable registeredTable = createRegistrationTable(registeredModel);
     private final JTable waitlistedTable = createRegistrationTable(waitlistedModel);
+    private final JTable cancelledTable = createRegistrationTable(cancelledModel);
     private final JLabel registeredEmpty = new JLabel("No registered participants.");
     private final JLabel waitlistedEmpty = new JLabel("No one is on the waitlist.");
+    private final JLabel cancelledEmpty = new JLabel("No cancelled registrations.");
     private JScrollPane contentScroll;
     private final JButton addParticipantButton = new JButton("Add Participant");
     private final JButton editEventButton = new JButton("Edit");
@@ -146,6 +149,7 @@ public final class EventDetailsPanel extends JPanel {
         eventName.setText("");
         registeredModel.setRows(List.of());
         waitlistedModel.setRows(List.of());
+        cancelledModel.setRows(List.of());
         showState("Select an event to view its details.", false);
     }
 
@@ -175,6 +179,7 @@ public final class EventDetailsPanel extends JPanel {
 
                 List<RegistrationDetails> registered = new ArrayList<>();
                 List<RegistrationDetails> waitlisted = new ArrayList<>();
+                List<RegistrationDetails> cancelled = new ArrayList<>();
                 for (Registration registration : registrationService.listByEvent(requestedEventId)) {
                     Participant participant = participantService
                             .findByIdIncludingArchived(registration.participantId())
@@ -182,11 +187,13 @@ public final class EventDetailsPanel extends JPanel {
                     RegistrationDetails details = new RegistrationDetails(registration, participant);
                     if (registration.status() == RegistrationStatus.WAITLISTED) {
                         waitlisted.add(details);
+                    } else if (registration.status() == RegistrationStatus.CANCELLED) {
+                        cancelled.add(details);
                     } else {
                         registered.add(details);
                     }
                 }
-                return new DetailsData(foundEvent.get(), registered, waitlisted);
+                return new DetailsData(foundEvent.get(), registered, waitlisted, cancelled);
             }
 
             @Override
@@ -288,6 +295,8 @@ public final class EventDetailsPanel extends JPanel {
                 "Registered", registeredCount, registeredTable, registeredEmpty);
         JPanel waitlistedSection = createTableSection(
                 "Waitlist", waitlistedCount, waitlistedTable, waitlistedEmpty);
+        JPanel cancelledSection = createTableSection(
+                "Cancelled", new JLabel(""), cancelledTable, cancelledEmpty);
 
         contentPanel.setLayout(new javax.swing.BoxLayout(contentPanel, javax.swing.BoxLayout.Y_AXIS));
         contentPanel.setBorder(BorderFactory.createEmptyBorder(14, 14, 18, 14));
@@ -303,6 +312,8 @@ public final class EventDetailsPanel extends JPanel {
         contentPanel.add(registeredSection);
         contentPanel.add(Box.createVerticalStrut(10));
         contentPanel.add(waitlistedSection);
+        contentPanel.add(Box.createVerticalStrut(10));
+        contentPanel.add(cancelledSection);
 
         contentScroll = new JScrollPane(contentPanel);
         contentScroll.setBorder(null);
@@ -376,17 +387,19 @@ public final class EventDetailsPanel extends JPanel {
         JMenuItem attended = new JMenuItem("Mark attended");
         attended.setEnabled(!operationRunning && currentEvent != null
                 && !currentEvent.cancelled() && !currentEvent.archived()
-                && selected.registration().status() != RegistrationStatus.WAITLISTED);
+                && selected.registration().status().occupiesSeat());
         attended.addActionListener(action ->
                 updateAttendance(selected.registration(), RegistrationStatus.ATTENDED));
         JMenuItem absent = new JMenuItem("Mark absent");
         absent.setEnabled(!operationRunning && currentEvent != null
                 && !currentEvent.cancelled() && !currentEvent.archived()
-                && selected.registration().status() != RegistrationStatus.WAITLISTED);
-        absent.addActionListener(action ->
-                updateAttendance(selected.registration(), RegistrationStatus.ABSENT));
-        JMenuItem remove = new JMenuItem("Remove from event");
-        remove.setEnabled(!operationRunning);
+                && selected.registration().status().occupiesSeat());
+        absent.addActionListener(action -> updateAttendance(
+                selected.registration(), RegistrationStatus.ABSENT));
+        JMenuItem remove = new JMenuItem("Cancel registration");
+        remove.setEnabled(!operationRunning && currentEvent != null
+                && !currentEvent.cancelled() && !currentEvent.archived()
+                && selected.registration().status() != RegistrationStatus.CANCELLED);
         remove.addActionListener(action -> confirmRemoval(selected));
         menu.add(attended);
         menu.add(absent);
@@ -415,10 +428,12 @@ public final class EventDetailsPanel extends JPanel {
                 + Math.max(0, max - occupied) + " remaining");
         registeredModel.setRows(details.registered());
         waitlistedModel.setRows(details.waitlisted());
+        cancelledModel.setRows(details.cancelled());
         registeredCount.setText(Integer.toString(details.registered().size()));
         waitlistedCount.setText(Integer.toString(details.waitlisted().size()));
         registeredEmpty.setVisible(details.registered().isEmpty());
         waitlistedEmpty.setVisible(details.waitlisted().isEmpty());
+        cancelledEmpty.setVisible(details.cancelled().isEmpty());
         editEventButton.setEnabled(!currentEvent.archived());
         archiveEventButton.setEnabled(!currentEvent.archived());
         addParticipantButton.setEnabled(!currentEvent.cancelled()
@@ -611,11 +626,15 @@ public final class EventDetailsPanel extends JPanel {
 
     private void confirmRemoval(RegistrationDetails details) {
         String participantName = details.displayName();
+        String cancellationNote = details.registration().status().occupiesSeat()
+                ? "\nIf a seat opens, the earliest waitlisted participant will be promoted."
+                : "\nThe participant will remain in the waitlist history.";
         int choice = JOptionPane.showConfirmDialog(
                 SwingUtilities.getWindowAncestor(this),
-                "Remove " + participantName + " from this event?\n"
-                        + "If a seat opens, the next eligible waitlisted participant will be promoted.",
-                "Remove participant",
+                "Cancel " + participantName + "'s registration for this event?"
+                        + cancellationNote
+                        + "\nThe cancellation will remain in the registration history.",
+                "Cancel registration",
                 JOptionPane.YES_NO_OPTION,
                 JOptionPane.WARNING_MESSAGE);
         if (choice == JOptionPane.YES_OPTION && registrationService != null) {
@@ -647,7 +666,8 @@ public final class EventDetailsPanel extends JPanel {
                         return;
                     }
                     ToastManager.show(SwingUtilities.getWindowAncestor(EventDetailsPanel.this),
-                            ToastType.SUCCESS, successMessage);
+                            ToastType.SUCCESS,
+                            result.message() == null ? successMessage : result.message());
                 } catch (InterruptedException exception) {
                     Thread.currentThread().interrupt();
                     showOperationFailure(exception);
@@ -686,7 +706,7 @@ public final class EventDetailsPanel extends JPanel {
         stateMessage.setForeground(theme.secondaryText());
         contentPanel.setBackground(theme.surface());
         for (JLabel label : List.of(eventName, category, dateTime, location,
-                registeredCount, waitlistedCount, registeredEmpty, waitlistedEmpty)) {
+                registeredCount, waitlistedCount, registeredEmpty, waitlistedEmpty, cancelledEmpty)) {
             label.setForeground(theme.primaryText());
         }
         eventStatus.setForeground(theme.buttonForeground());
@@ -696,7 +716,7 @@ public final class EventDetailsPanel extends JPanel {
         description.setForeground(theme.secondaryText());
         capacity.setForeground(theme.primary());
         capacity.setBackground(theme.secondarySurface());
-        for (JTable table : List.of(registeredTable, waitlistedTable)) {
+        for (JTable table : List.of(registeredTable, waitlistedTable, cancelledTable)) {
             table.setBackground(theme.surface());
             table.setForeground(theme.primaryText());
             table.setSelectionBackground(theme.selectedBackground());
@@ -719,7 +739,8 @@ public final class EventDetailsPanel extends JPanel {
     private record DetailsData(
             Event event,
             List<RegistrationDetails> registered,
-            List<RegistrationDetails> waitlisted) {
+            List<RegistrationDetails> waitlisted,
+            List<RegistrationDetails> cancelled) {
     }
 
     private record RegistrationDetails(Registration registration, Participant participant) {

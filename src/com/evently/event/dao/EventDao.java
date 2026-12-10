@@ -112,6 +112,17 @@ public final class EventDao {
         }
     }
 
+    public Optional<Event> findByIdIncludingArchived(int eventId) throws SQLException {
+        String sql = baseSelect() + " WHERE e.id = ?";
+        try (Connection connection = database.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, eventId);
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next() ? Optional.of(map(result)) : Optional.empty();
+            }
+        }
+    }
+
     public List<Event> search(String name, Integer categoryId, EventStatus status) throws SQLException {
         String sql = baseSelect() + """
                  WHERE e.archived = 0

@@ -9,9 +9,11 @@ import com.evently.core.ui.Theme;
 import com.evently.core.ui.ThemeManager;
 import com.evently.core.ui.ToastManager;
 import com.evently.core.ui.ToastManager.ToastType;
+import com.evently.event.service.EventService;
 import com.evently.participant.model.Participant;
 import com.evently.participant.service.ParticipantDataException;
 import com.evently.participant.service.ParticipantService;
+import com.evently.registration.service.RegistrationService;
 
 import javax.swing.AbstractAction;
 import javax.swing.Action;
@@ -68,6 +70,8 @@ public final class ParticipantsPanel extends JPanel implements Refreshable {
 
     private final ThemeManager themeManager;
     private final ParticipantService participantService;
+    private final EventService eventService;
+    private final RegistrationService registrationService;
     private final ParticipantTableModel tableModel = new ParticipantTableModel();
     private final JTable table = new JTable(tableModel);
     private final JTextField searchField = new JTextField();
@@ -80,6 +84,7 @@ public final class ParticipantsPanel extends JPanel implements Refreshable {
     private final JButton clearStateButton = new JButton("Clear search");
     private final JButton editButton;
     private final JButton archiveButton;
+    private final JButton eventsButton;
     private final JMenuItem refreshMenuItem = new JMenuItem("Refresh");
     private final JPanel statePanel = new JPanel(new GridBagLayout());
     private final JPanel displayPanel = new JPanel(new CardLayout());
@@ -87,6 +92,7 @@ public final class ParticipantsPanel extends JPanel implements Refreshable {
     private final AtomicLong loadSequence = new AtomicLong();
     private final Action editAction;
     private final Action archiveAction;
+    private final Action eventsAction;
     private final JPopupMenu contextMenu = new JPopupMenu();
     private final DataChangeBus.ChangeListener dataListener = type -> {
         if (type == DataChangeBus.ChangeType.PARTICIPANT_CREATED
@@ -109,13 +115,20 @@ public final class ParticipantsPanel extends JPanel implements Refreshable {
     }
 
     ParticipantsPanel(ThemeManager themeManager, ParticipantService participantService) {
-        this(themeManager, new ServiceSetup(participantService));
+        this(themeManager, new ServiceSetup(participantService, null, null));
+    }
+
+    ParticipantsPanel(ThemeManager themeManager, ParticipantService participantService,
+                      EventService eventService, RegistrationService registrationService) {
+        this(themeManager, new ServiceSetup(participantService, eventService, registrationService));
     }
 
     private ParticipantsPanel(ThemeManager themeManager, ServiceSetup setup) {
         super(new BorderLayout(0, 0));
         this.themeManager = themeManager;
         this.participantService = setup.service();
+        this.eventService = setup.eventService();
+        this.registrationService = setup.registrationService();
 
         editAction = new AbstractAction("View / Edit") {
             @Override
@@ -129,10 +142,18 @@ public final class ParticipantsPanel extends JPanel implements Refreshable {
                 selectedParticipant().ifPresent(ParticipantsPanel.this::confirmArchive);
             }
         };
+        eventsAction = new AbstractAction("Events") {
+            @Override
+            public void actionPerformed(ActionEvent event) {
+                selectedParticipant().ifPresent(ParticipantsPanel.this::openParticipantEvents);
+            }
+        };
         editButton = new JButton(editAction);
         archiveButton = new JButton(archiveAction);
+        eventsButton = new JButton(eventsAction);
         editAction.setEnabled(false);
         archiveAction.setEnabled(false);
+        eventsAction.setEnabled(false);
 
         searchTimer = new Timer(250, event -> refreshData());
         searchTimer.setRepeats(false);
@@ -156,10 +177,14 @@ public final class ParticipantsPanel extends JPanel implements Refreshable {
 
     private static ServiceSetup resolveService() {
         try {
-            return new ServiceSetup(new ParticipantService(new Database(AppConfig.load())));
+            Database database = new Database(AppConfig.load());
+            return new ServiceSetup(
+                    new ParticipantService(database),
+                    new EventService(database),
+                    new RegistrationService(database));
         } catch (java.io.IOException | RuntimeException exception) {
             LOGGER.log(Level.SEVERE, "Unable to initialize the participant service.", exception);
-            return new ServiceSetup(null);
+            return new ServiceSetup(null, null, null);
         }
     }
 
@@ -275,6 +300,7 @@ public final class ParticipantsPanel extends JPanel implements Refreshable {
         resetButton.addActionListener(event -> searchField.setText(""));
         toolbar.add(resetButton);
         toolbar.add(editButton);
+        toolbar.add(eventsButton);
         toolbar.add(archiveButton);
         refreshButton.putClientProperty("JButton.buttonType", "roundRect");
         toolbar.add(refreshButton);
@@ -312,6 +338,7 @@ public final class ParticipantsPanel extends JPanel implements Refreshable {
         add(content, BorderLayout.CENTER);
 
         contextMenu.add(new JMenuItem(editAction));
+        contextMenu.add(new JMenuItem(eventsAction));
         contextMenu.add(new JMenuItem(archiveAction));
         contextMenu.addSeparator();
         contextMenu.add(refreshMenuItem);
@@ -364,6 +391,24 @@ public final class ParticipantsPanel extends JPanel implements Refreshable {
                 themeManager,
                 ParticipantFormDialog.Mode.CREATE,
                 null);
+        dialog.setVisible(true);
+    }
+
+    private void openParticipantEvents(Participant participant) {
+        if (participantService == null
+                || eventService == null
+                || registrationService == null) {
+            ToastManager.show(SwingUtilities.getWindowAncestor(this),
+                    ToastType.ERROR, "Participant event management is unavailable.");
+            return;
+        }
+        ParticipantEventsDialog dialog = new ParticipantEventsDialog(
+                SwingUtilities.getWindowAncestor(this),
+                participant,
+                participantService,
+                eventService,
+                registrationService,
+                themeManager);
         dialog.setVisible(true);
     }
 
@@ -562,6 +607,7 @@ public final class ParticipantsPanel extends JPanel implements Refreshable {
     private void updateSelectionActions() {
         boolean selected = table.getSelectedRow() >= 0;
         editAction.setEnabled(selected && !archiveRunning);
+        eventsAction.setEnabled(selected && !archiveRunning);
         archiveAction.setEnabled(selected && !archiveRunning);
     }
 
@@ -637,6 +683,9 @@ public final class ParticipantsPanel extends JPanel implements Refreshable {
     private record ParticipantLoad(List<Participant> participants, long activeCount) {
     }
 
-    private record ServiceSetup(ParticipantService service) {
+    private record ServiceSetup(
+            ParticipantService service,
+            EventService eventService,
+            RegistrationService registrationService) {
     }
 }
