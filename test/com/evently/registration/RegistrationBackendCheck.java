@@ -62,6 +62,7 @@ public final class RegistrationBackendCheck {
             databaseCreated = true;
             Database database = new Database(baseConfig.withDatabase(databaseName));
             database.initialize();
+            com.evently.auth.TestAuth.signIn(database);
 
             EventService events = new EventService(database);
             ParticipantService participants = new ParticipantService(database);

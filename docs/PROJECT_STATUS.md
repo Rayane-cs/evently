@@ -605,3 +605,36 @@ event-form, participant-form, and event-details Escape bindings remain intact.
 
 Step 16 implementation is complete; no README shortcut section exists to
 update. The Calendar feature and visual interaction remain outside this step.
+
+## Step 17 — Authentication and Role-Based Access
+
+Added a forward-only Flyway V5 migration that adds an active account flag to
+the existing `users` table. Authentication uses the existing BCrypt dependency
+and supports login, public organizer registration, first-run administrator
+setup, logout, and session state. Password hashes are never exposed by the user
+model or session.
+
+The startup sequence still initializes configuration, creates/opens the
+database, and runs Flyway before showing the Login screen. A database with no
+active administrator requires operator-created first-run credentials. Existing
+databases remain usable; no predictable default password is created.
+
+Event create/update/archive and registration operations enforce the
+authenticated session in the service layer. Administrators manage all events.
+Organizers create events and can edit or archive only events whose `created_by`
+matches their user ID. Legacy events with `created_by = NULL` are
+administrator-only. The Sidebar shows the current user and role and offers logout.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| `ant compile` | Passed with authentication, migration, login, and permission code. |
+| `ant test-auth` | Passed in a disposable database: successful login, incorrect password, unknown account, duplicate organizer registration, inactive account, organizer ownership denial, administrator override, logout, and logged-out create rejection. |
+| `ant test-auth test-event-form test-registrations test-event-details test-participants test-dashboard test-help test-participant-events` | Passed; all auth and existing disposable/EDT checks completed successfully. |
+| `ant test-backend` | Not reliable as a clean Step 17 regression: it uses the configured database and encountered an existing location conflict after earlier verification data remained in that database. |
+| `ant run` | Not run against the configured database. |
+| Visual/login checks | Login, theme switching, current-user display, and logout were not visually inspected. |
+
+The authentication backend and startup integration are implemented. A README
+does not exist in the repository, so no README setup section could be updated.

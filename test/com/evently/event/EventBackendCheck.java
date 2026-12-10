@@ -23,6 +23,7 @@ public final class EventBackendCheck {
         AppConfig config = AppConfig.load();
         Database database = new Database(config);
         database.initialize();
+        com.evently.auth.TestAuth.signIn(database);
         EventService service = new EventService(database);
 
         AtomicInteger notifications = new AtomicInteger();

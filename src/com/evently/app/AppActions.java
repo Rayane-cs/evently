@@ -40,9 +40,16 @@ public final class AppActions {
     public final Action helpAction;
     public final Action shortcutsAction;
     public final Action aboutAction;
+    public final Action logoutAction;
 
     public AppActions(JFrame frame, ThemeManager themeManager, NavigationManager navigation,
                       EventsPanel eventsPanel, ParticipantsPanel participantsPanel) {
+        this(frame, themeManager, navigation, eventsPanel, participantsPanel, () -> { });
+    }
+
+    public AppActions(JFrame frame, ThemeManager themeManager, NavigationManager navigation,
+                      EventsPanel eventsPanel, ParticipantsPanel participantsPanel,
+                      Runnable logoutAction) {
         this.frame = frame;
         this.themeManager = themeManager;
         this.navigation = navigation;
@@ -177,6 +184,21 @@ public final class AppActions {
             @Override
             public void actionPerformed(ActionEvent event) {
                 new AboutDialog(frame, themeManager).setVisible(true);
+            }
+        };
+        this.logoutAction = new AbstractAction("Logout") {
+            @Override
+            public void actionPerformed(ActionEvent event) {
+                int choice = javax.swing.JOptionPane.showConfirmDialog(
+                        frame,
+                        "Log out of Evently?",
+                        "Logout",
+                        javax.swing.JOptionPane.YES_NO_OPTION,
+                        javax.swing.JOptionPane.QUESTION_MESSAGE);
+                if (choice == javax.swing.JOptionPane.YES_OPTION) {
+                    com.evently.auth.Session.logout();
+                    logoutAction.run();
+                }
             }
         };
     }

@@ -3,6 +3,7 @@ package com.evently.app;
 import com.evently.core.ui.Icons;
 import com.evently.core.ui.Theme;
 import com.evently.core.ui.ThemeManager;
+import com.evently.auth.Session;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -19,6 +20,7 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.EnumMap;
 import java.util.Map;
+import javax.swing.BoxLayout;
 
 /** Permanent application sidebar and theme toggle. */
 public final class Sidebar extends JPanel {
@@ -60,12 +62,27 @@ public final class Sidebar extends JPanel {
         navigationButtons.values().forEach(navigation::add);
         add(navigation, BorderLayout.CENTER);
 
-        JPanel bottom = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 12));
+        JPanel bottom = new JPanel();
+        bottom.setLayout(new BoxLayout(bottom, BoxLayout.Y_AXIS));
         bottom.setOpaque(false);
+        bottom.setBorder(BorderFactory.createEmptyBorder(8, 12, 12, 12));
+        Session.current().ifPresent(user -> {
+            JLabel identity = new JLabel(user.fullName());
+            identity.setFont(UIManager.getFont("Evently.metadataFont"));
+            bottom.add(identity);
+            JLabel role = new JLabel(user.role().name());
+            role.setFont(UIManager.getFont("Evently.metadataFont"));
+            bottom.add(role);
+            bottom.add(javax.swing.Box.createVerticalStrut(8));
+        });
         themeButton.setAction(actions.themeAction);
         themeButton.putClientProperty("JButton.buttonType", "roundRect");
         themeButton.setMargin(new Insets(8, 10, 8, 10));
         bottom.add(themeButton);
+        JButton logoutButton = new JButton(actions.logoutAction);
+        logoutButton.putClientProperty("JButton.buttonType", "roundRect");
+        bottom.add(javax.swing.Box.createVerticalStrut(6));
+        bottom.add(logoutButton);
         add(bottom, BorderLayout.SOUTH);
 
         themeManager.addThemeChangeListener(this::applyTheme);

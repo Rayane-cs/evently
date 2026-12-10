@@ -5,6 +5,7 @@ import com.evently.core.ui.ThemeManager;
 import com.evently.dashboard.DashboardPanel;
 import com.evently.event.EventsPanel;
 import com.evently.participant.ParticipantsPanel;
+import com.evently.core.db.Database;
 
 import javax.swing.BorderFactory;
 import javax.swing.JFrame;
@@ -28,6 +29,10 @@ public final class MainFrame extends JFrame {
     private final Sidebar sidebar;
 
     public MainFrame(ThemeManager themeManager) {
+        this(themeManager, null);
+    }
+
+    public MainFrame(ThemeManager themeManager, Database database) {
         super("Evently");
         this.themeManager = themeManager;
 
@@ -51,7 +56,17 @@ public final class MainFrame extends JFrame {
         navigationManager.register(NavigationManager.Page.PARTICIPANTS, participantsPanel);
         navigationManager.register(NavigationManager.Page.CALENDAR, new CalendarPanel(themeManager));
 
-        appActions = new AppActions(this, themeManager, navigationManager, eventsPanel, participantsPanel);
+        appActions = new AppActions(
+                this, themeManager, navigationManager, eventsPanel, participantsPanel,
+                () -> {
+                    dispose();
+                    if (database != null) {
+                        new com.evently.auth.LoginScreen(
+                                themeManager, database,
+                                unused -> new MainFrame(themeManager, database).setVisible(true)
+                        ).setVisible(true);
+                    }
+                });
         participantsPanel.setNewParticipantAction(appActions.newParticipantAction);
         participantsPanel.setRefreshAction(appActions.refreshAction);
         sidebar = new Sidebar(appActions, themeManager);

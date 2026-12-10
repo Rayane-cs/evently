@@ -8,6 +8,8 @@ import com.evently.participant.dao.ParticipantDao;
 import com.evently.registration.dao.RegistrationDao;
 import com.evently.registration.model.Registration;
 import com.evently.registration.model.RegistrationStatus;
+import com.evently.auth.Session;
+import com.evently.auth.model.Role;
 
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -47,6 +49,9 @@ public final class RegistrationService {
 
     public RegistrationOperationResult register(
             int eventId, int participantId, boolean allowWaitlist) {
+        if (Session.current().isEmpty()) {
+            return RegistrationOperationResult.invalid("Authentication is required.");
+        }
         if (eventId <= 0) {
             return RegistrationOperationResult.invalid("A valid event ID is required.");
         }
@@ -62,6 +67,10 @@ public final class RegistrationService {
                     return RegistrationOperationResult.invalid("Event not found.");
                 }
                 Event event = eventResult.get();
+                if (!canManage(event)) {
+                    return RegistrationOperationResult.invalid(
+                            "You do not have permission to manage registrations for this event.");
+                }
                 if (event.cancelled()) {
                     return RegistrationOperationResult.invalid(
                             "Participants cannot register for a cancelled event.");
@@ -100,6 +109,9 @@ public final class RegistrationService {
     }
 
     public RegistrationOperationResult cancel(long registrationId) {
+        if (Session.current().isEmpty()) {
+            return RegistrationOperationResult.invalid("Authentication is required.");
+        }
         if (registrationId <= 0) {
             return RegistrationOperationResult.invalid("A valid registration ID is required.");
         }
@@ -128,6 +140,10 @@ public final class RegistrationService {
                 return RegistrationOperationResult.invalid("Registration not found.");
             }
             Event event = eventResult.get();
+            if (!canManage(event)) {
+                return RegistrationOperationResult.invalid(
+                        "You do not have permission to manage registrations for this event.");
+            }
             int promoted = 0;
             if (current.status().occupiesSeat() && !event.archived() && !event.cancelled()) {
                 promoted = promoteWaitlist(connection, event);
@@ -144,6 +160,9 @@ public final class RegistrationService {
 
     public RegistrationOperationResult markAttendance(
             long registrationId, RegistrationStatus status) {
+        if (Session.current().isEmpty()) {
+            return RegistrationOperationResult.invalid("Authentication is required.");
+        }
         if (registrationId <= 0) {
             return RegistrationOperationResult.invalid("A valid registration ID is required.");
         }
@@ -165,6 +184,10 @@ public final class RegistrationService {
             if (event.get().archived() || event.get().cancelled()) {
                 return RegistrationOperationResult.invalid(
                         "Attendance cannot be updated for an archived or cancelled event.");
+            }
+            if (!canManage(event.get())) {
+                return RegistrationOperationResult.invalid(
+                        "You do not have permission to manage registrations for this event.");
             }
             Optional<Registration> current =
                     registrationDao.findByIdForUpdate(connection, registrationId);
@@ -191,6 +214,9 @@ public final class RegistrationService {
     }
 
     public CapacityUpdateResult updateEvent(Event event) {
+        if (Session.current().isEmpty()) {
+            return CapacityUpdateResult.invalid("Authentication is required.");
+        }
         if (event == null || event.id() == null || event.id() <= 0) {
             return CapacityUpdateResult.invalid("A valid event is required.");
         }
@@ -204,6 +230,10 @@ public final class RegistrationService {
                 return CapacityUpdateResult.invalid("Event not found.");
             }
             Event existing = existingResult.get();
+            if (!canManage(existing)) {
+                return CapacityUpdateResult.invalid(
+                        "You do not have permission to modify this event.");
+            }
             long occupied = registrationDao.countOccupied(connection, event.id());
             if (event.maxParticipants() < occupied) {
                 return CapacityUpdateResult.invalid(
@@ -282,6 +312,15 @@ public final class RegistrationService {
             LOGGER.log(Level.SEVERE, "Unable to count occupied event seats.", exception);
             throw new RegistrationDataException("Could not count occupied event seats.", exception);
         }
+    }
+
+    private boolean canManage(Event event) {
+        var user = Session.current().orElse(null);
+        if (user == null) {
+            return false;
+        }
+        return user.role() == Role.ADMIN
+                || (event.createdBy() != null && event.createdBy().equals(user.id()));
     }
 
     private int promoteWaitlist(Connection connection, Event event) throws SQLException {

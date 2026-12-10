@@ -27,6 +27,7 @@ public final class EventFormDialogCheck {
         AppConfig config = AppConfig.load();
         Database database = new Database(config);
         database.initialize();
+        com.evently.auth.TestAuth.signIn(database);
         EventService service = new EventService(database);
 
         final EventFormDialog[] createRef = new EventFormDialog[1];

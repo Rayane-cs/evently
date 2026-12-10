@@ -4,6 +4,7 @@ import com.evently.core.config.AppConfig;
 import com.evently.core.config.LogConfig;
 import com.evently.core.db.Database;
 import com.evently.core.ui.ThemeManager;
+import com.evently.auth.LoginScreen;
 import javax.swing.JOptionPane;
 import javax.swing.SwingWorker;
 import javax.swing.SwingUtilities;
@@ -56,20 +57,21 @@ public final class Main {
     }
 
     private static void initializeDatabase(ThemeManager themeManager, CountDownLatch startupComplete) {
-        new SwingWorker<Void, Void>() {
+        new SwingWorker<Database, Void>() {
             @Override
-            protected Void doInBackground() throws Exception {
+            protected Database doInBackground() throws Exception {
                 AppConfig config = AppConfig.load();
-                new Database(config).initialize();
-                return null;
+                Database database = new Database(config);
+                database.initialize();
+                return database;
             }
 
             @Override
             protected void done() {
                 boolean retryScheduled = false;
                 try {
-                    get();
-                    showMainWindow(themeManager);
+                    Database database = get();
+                    showLoginScreen(themeManager, database);
                 } catch (InterruptedException exception) {
                     Thread.currentThread().interrupt();
                     logStartupFailure("Database initialization was interrupted.", exception);
@@ -96,8 +98,20 @@ public final class Main {
     }
 
     private static void showMainWindow(ThemeManager themeManager) {
-        MainFrame frame = new MainFrame(themeManager);
+        showMainWindow(themeManager, null);
+    }
+
+    private static void showMainWindow(ThemeManager themeManager, Database database) {
+        MainFrame frame = new MainFrame(themeManager, database);
         frame.setVisible(true);
+    }
+
+    private static void showLoginScreen(ThemeManager themeManager, Database database) {
+        LoginScreen screen = new LoginScreen(
+                themeManager,
+                database,
+                unused -> showMainWindow(themeManager, database));
+        screen.setVisible(true);
     }
 
     private static boolean showRetryDialog(Throwable exception) {

@@ -12,6 +12,8 @@ import com.evently.registration.dao.RegistrationDao;
 import com.evently.registration.service.CapacityUpdateResult;
 import com.evently.registration.service.RegistrationDataException;
 import com.evently.registration.service.RegistrationService;
+import com.evently.auth.Session;
+import com.evently.auth.model.Role;
 
 import java.sql.SQLException;
 import java.time.LocalDateTime;
@@ -48,6 +50,15 @@ public final class EventService {
     }
 
     public EventOperationResult create(Event event, boolean saveDespiteConflict) {
+        if (Session.current().isEmpty()) {
+            return EventOperationResult.invalid("Authentication is required.");
+        }
+        Integer actorId = Session.current().get().id();
+        event = new Event(event.id(), event.name(), event.description(),
+                event.categoryId(), event.categoryName(), event.startDateTime(),
+                event.endDateTime(), event.location(), event.maxParticipants(),
+                event.cancelled(), event.archived(), actorId,
+                event.createdAt(), event.updatedAt());
         String invalid = validate(event, true, false);
         if (invalid != null) {
             return EventOperationResult.invalid(invalid);
@@ -74,6 +85,9 @@ public final class EventService {
     }
 
     public EventOperationResult update(Event event, boolean saveDespiteConflict) {
+        if (Session.current().isEmpty()) {
+            return EventOperationResult.invalid("Authentication is required.");
+        }
         if (event.id() == null) {
             return EventOperationResult.invalid("Event ID is required.");
         }
@@ -87,6 +101,10 @@ public final class EventService {
         }
         if (existing.isEmpty()) {
             return EventOperationResult.invalid("Event not found.");
+        }
+        if (!canManage(existing.get())) {
+            return EventOperationResult.invalid(
+                    "You do not have permission to modify this event.");
         }
 
         boolean startChanged = !existing.get().startDateTime().equals(event.startDateTime());
@@ -113,6 +131,21 @@ public final class EventService {
     }
 
     public boolean archive(int eventId) {
+        if (Session.current().isEmpty()) {
+            throw new EventDataException("Authentication is required.");
+        }
+        Optional<Event> existing;
+        try {
+            existing = eventDao.findById(eventId);
+        } catch (SQLException exception) {
+            throw new EventDataException("Could not load the event.", exception);
+        }
+        if (existing.isEmpty()) {
+            return false;
+        }
+        if (!canManage(existing.get())) {
+            throw new EventDataException("You do not have permission to archive this event.");
+        }
         try {
             boolean archived = eventDao.archive(eventId);
             if (archived) {
@@ -177,6 +210,18 @@ public final class EventService {
             LOGGER.log(Level.SEVERE, "Unable to count events by category.", exception);
             throw new EventDataException("Could not retrieve category statistics.", exception);
         }
+    }
+
+    private boolean canManage(Event event) {
+        var user = Session.current().orElse(null);
+        if (user == null) {
+            return false;
+        }
+        if (user.role() == Role.ADMIN) {
+            return true;
+        }
+        return event.createdBy() != null
+                && event.createdBy().equals(user.id());
     }
 
     public EventConflictResult checkConflict(Event event, Integer excludedEventId) {
