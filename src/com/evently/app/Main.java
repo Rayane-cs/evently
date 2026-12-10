@@ -5,6 +5,7 @@ import com.evently.core.config.LogConfig;
 import com.evently.core.db.Database;
 import com.evently.core.ui.ThemeManager;
 import com.evently.auth.LoginScreen;
+import com.evently.auth.service.AuthService;
 import javax.swing.JOptionPane;
 import javax.swing.SwingWorker;
 import javax.swing.SwingUtilities;
@@ -57,27 +58,57 @@ public final class Main {
     }
 
     private static void initializeDatabase(ThemeManager themeManager, CountDownLatch startupComplete) {
-        new SwingWorker<Database, Void>() {
+        SplashScreen splash = new SplashScreen(themeManager);
+        splash.updateProgress(5, "Loading application preferences and theme...");
+        splash.setVisible(true);
+        new SwingWorker<StartupResult, StartupUpdate>() {
             @Override
-            protected Database doInBackground() throws Exception {
+            protected StartupResult doInBackground() throws Exception {
+                long startedAt = System.currentTimeMillis();
+                publish(new StartupUpdate(15, "Loading application configuration..."));
                 AppConfig config = AppConfig.load();
+
+                publish(new StartupUpdate(35, "Initializing database connection..."));
                 Database database = new Database(config);
                 database.initialize();
-                return database;
+
+                publish(new StartupUpdate(65, "Initializing authentication state..."));
+                AuthService auth = new AuthService(database);
+                boolean firstRun = !auth.hasAdministrator();
+
+                publish(new StartupUpdate(85, "Preparing the application interface..."));
+                long remaining = StartupTiming.remainingMinimumMillis(
+                        startedAt, System.currentTimeMillis());
+                if (remaining > 0) {
+                    Thread.sleep(remaining);
+                }
+                publish(new StartupUpdate(100, "Evently is ready."));
+                return new StartupResult(database, firstRun);
+            }
+
+            @Override
+            protected void process(List<StartupUpdate> updates) {
+                if (!updates.isEmpty()) {
+                    StartupUpdate update = updates.get(updates.size() - 1);
+                    splash.updateProgress(update.progress(), update.message());
+                }
             }
 
             @Override
             protected void done() {
                 boolean retryScheduled = false;
                 try {
-                    Database database = get();
-                    showLoginScreen(themeManager, database);
+                    StartupResult result = get();
+                    splash.dispose();
+                    showLoginScreen(themeManager, result.database());
                 } catch (InterruptedException exception) {
                     Thread.currentThread().interrupt();
+                    splash.dispose();
                     logStartupFailure("Database initialization was interrupted.", exception);
                     showStartupError("Evently database initialization was interrupted.\n\nDetails: "
                             + describeStartupFailure(exception));
                 } catch (ExecutionException exception) {
+                    splash.dispose();
                     logStartupFailure("Unable to initialize the Evently database.", exception);
                     Throwable cause = exception.getCause() == null ? exception : exception.getCause();
                     if (showRetryDialog(cause)) {
@@ -85,6 +116,7 @@ public final class Main {
                         retryScheduled = true;
                     }
                 } catch (RuntimeException exception) {
+                    splash.dispose();
                     logStartupFailure("Unable to open the Evently window.", exception);
                     showStartupError("Evently could not open its main window.\n\nDetails: "
                             + describeStartupFailure(exception));
@@ -173,5 +205,11 @@ public final class Main {
                 message,
                 "Startup error",
                 JOptionPane.ERROR_MESSAGE);
+    }
+
+    private record StartupUpdate(int progress, String message) {
+    }
+
+    private record StartupResult(Database database, boolean firstRun) {
     }
 }

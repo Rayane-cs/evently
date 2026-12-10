@@ -638,3 +638,36 @@ administrator-only. The Sidebar shows the current user and role and offers logou
 
 The authentication backend and startup integration are implemented. A README
 does not exist in the repository, so no README setup section could be updated.
+
+## Step 18 — Splash Screen and Startup Experience
+
+Added a dedicated themed `SplashScreen` to the startup flow. It appears after
+application logging and theme initialization and reports real startup stages:
+loading configuration, initializing the database and Flyway migrations,
+initializing authentication state, and preparing the interface.
+
+Startup still uses one `SwingWorker`; database and authentication checks run
+outside the EDT. Progress updates are published to the splash on the EDT.
+Successful initialization retains the splash for at least 1.5 seconds, with
+the remaining delay calculated in the worker rather than on the EDT. Failures
+close the splash immediately and retain the existing Retry/Exit startup dialog
+and complete logging behavior.
+
+After successful startup, authentication state determines the existing
+destination: first-run setup/login through `LoginScreen`, then `MainFrame`.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| `ant resolve` | Passed. |
+| `ant compile` | Passed with splash and startup orchestration. |
+| `ant test-splash` | Passed: EDT splash construction and minimum-duration timing calculations verified. |
+| `ant test-splash test-auth test-help test-dashboard test-participant-events test-registrations test-event-details test-participants` | Passed; all eight targets completed successfully. |
+| `ant run` | Launched successfully and remained running for the startup verification window without startup-exception output. The splash-to-login transition was not visually inspected. |
+| Database/Flyway failure | Preserved the existing Retry/Exit startup handling; no failure-state UI was visually induced. |
+| Visual/theme checks | Splash appearance, 1.5-second timing in a live display, and fade/transition appearance remain visually unverified. |
+
+The splash implementation and orchestration are complete. No README exists to
+update, and no artificial startup progress or delay is used on initialization
+failure.
