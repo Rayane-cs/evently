@@ -531,3 +531,39 @@ continues to promote the earliest eligible waitlisted participant.
 The participant event management flow and migration are implemented and
 covered by isolated integration checks. Startup against the configured
 database and visual UI verification remain outstanding.
+
+## Step 14 — Dashboard
+
+Replaced the Dashboard placeholder with statistics cards, upcoming event
+summaries, quick actions, and JFreeChart category/month visualizations.
+The Dashboard is the default selected page and refreshes from `DataChangeBus`
+after event, participant, and registration changes. Database aggregation is
+kept in `DashboardDao` and `DashboardService`; the Swing panel performs only
+rendering and navigation.
+
+Statistics include active events, upcoming non-cancelled events, active
+participants, and events scheduled in the current month. Upcoming events are
+limited to four chronological entries and include occupied-seat and maximum
+capacity counts. The category chart includes categories with zero events;
+the monthly chart includes all twelve months in the current year.
+
+Quick actions open the existing event and participant create dialogs or
+navigate to Events and Participants. Selecting an upcoming event navigates to
+Events and opens the existing details panel. Manual Refresh and F5 use the
+shared `Refreshable` refresh path.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| `ant resolve` | Passed; Ivy resolved JFreeChart and existing dependencies. |
+| `ant compile` | Passed after implementation. |
+| `ant test-dashboard` | Passed against a uniquely named disposable database. Verified active/upcoming/month participant totals, upcoming summaries, category data, and twelve-month data. The database was dropped afterward. |
+| `ant test-dashboard test-participant-events test-registrations test-event-details test-participants` | Passed; all five integration checks completed successfully on disposable databases. |
+| `ant clean compile` | Could not complete: Windows Ant again failed to delete `build/ivy/ivy-2.6.0.jar` during `clean`. A separate `ant compile` succeeded after the failed clean. |
+| `ant run` | Not run because startup would migrate the configured Evently database. No configured database records or migrations were changed. |
+| Visual checks | Light/dark rendering, chart legibility, and manual navigation were not visually inspected. |
+
+The Dashboard implementation and isolated database checks are complete.
+Running it against the configured database and visual interaction remain
+outstanding.

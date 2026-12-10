@@ -17,6 +17,8 @@ import javax.swing.UIManager;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Dimension;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 
 /** Permanent Evently application window and shell composition. */
 public final class MainFrame extends JFrame {
@@ -40,9 +42,11 @@ public final class MainFrame extends JFrame {
         content.setBackground(UIManager.getColor("Evently.background"));
 
         navigationManager = new NavigationManager(cardLayout, content);
-        navigationManager.register(NavigationManager.Page.DASHBOARD, new DashboardPanel(themeManager));
         EventsPanel eventsPanel = new EventsPanel(themeManager);
         ParticipantsPanel participantsPanel = new ParticipantsPanel(themeManager);
+        DashboardPanel dashboardPanel = new DashboardPanel(
+                themeManager, navigationManager, eventsPanel, participantsPanel);
+        navigationManager.register(NavigationManager.Page.DASHBOARD, dashboardPanel);
         navigationManager.register(NavigationManager.Page.EVENTS, eventsPanel);
         navigationManager.register(NavigationManager.Page.PARTICIPANTS, participantsPanel);
         navigationManager.register(NavigationManager.Page.CALENDAR, new CalendarPanel(themeManager));
@@ -82,6 +86,12 @@ public final class MainFrame extends JFrame {
         setContentPane(root);
 
         navigationManager.navigate(NavigationManager.Page.DASHBOARD);
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosing(WindowEvent event) {
+                dashboardPanel.dispose();
+            }
+        });
     }
 
     private JMenuBar createMenuBar() {

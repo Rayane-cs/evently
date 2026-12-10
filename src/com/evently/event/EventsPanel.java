@@ -330,6 +330,38 @@ public final class EventsPanel extends JPanel implements Refreshable {
         }
     }
 
+    public void selectEventAndOpenDetails(int eventId) {
+        if (eventService == null) {
+            ToastManager.show(SwingUtilities.getWindowAncestor(this),
+                    ToastType.ERROR, "The event service is unavailable.");
+            return;
+        }
+        new SwingWorker<Event, Void>() {
+            @Override
+            protected Event doInBackground() {
+                return eventService.findById(eventId).orElse(null);
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    Event event = get();
+                    if (event == null) {
+                        ToastManager.show(SwingUtilities.getWindowAncestor(EventsPanel.this),
+                                ToastType.WARNING, "The event is no longer available.");
+                        return;
+                    }
+                    showEventDetails(event);
+                } catch (InterruptedException exception) {
+                    Thread.currentThread().interrupt();
+                } catch (java.util.concurrent.ExecutionException exception) {
+                    LOGGER.log(Level.SEVERE, "Unable to open event details from dashboard.",
+                            exception.getCause());
+                }
+            }
+        }.execute();
+    }
+
     private void closeDetails() {
         selectedEventId = null;
         detailsPanel.clearEvent();
@@ -392,7 +424,7 @@ public final class EventsPanel extends JPanel implements Refreshable {
         searchField.selectAll();
     }
 
-    private void openCreateDialog() {
+    public void openCreateDialog() {
         if (eventService == null) {
             ToastManager.show(
                     SwingUtilities.getWindowAncestor(this),
